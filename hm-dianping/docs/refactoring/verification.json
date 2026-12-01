@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-01",
+  "scope": "local offline; no GitHub push; no production deployment",
+  "java": {
+    "version": "21",
+    "boot": "4.0.10",
+    "selected_tests": 55,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "log": "E:/refactor-evidence/hm-final-offline.log"
+  },
+  "python": {
+    "shared_core": 41,
+    "adapter": 1,
+    "passed": 42,
+    "java_integration_skipped_this_run": 1,
+    "real_redis_saver": true,
+    "online_models": false,
+    "core_version": "1.1.0"
+  },
+  "browser": null,
+  "limits": [
+    "online model/embedding/rerank not configured by user",
+    "remote Qdrant and production retrieval quality not validated",
+    "external Collector/Grafana deployment not run"
+  ],
+  "artifact_http_report": "E:/refactor-evidence/final-container-http-110.json",
+  "delivery": "local implementation and offline verification complete; configured-environment acceptance remains as listed",
+  "latest_simplification": {
+    "date": "2026-12-01",
+    "mode": "build and startup smoke only; comprehensive tests not run per user request",
+    "java_package": true,
+    "python_api_and_worker_startup": true,
+    "vue_build": "not applicable",
+    "startup_report": "E:/refactor-evidence/simplification-startup.json",
+    "reference_mapping": "docs/refactoring/simplification-20261201.md",
+    "previous_test_counts_are_historical": true,
+    "docker_images_rebuilt_this_round": false,
+    "online_models": false
+  }
+}

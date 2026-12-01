@@ -1,0 +1,7 @@
+# prometheus/prometheus documentation/examples/prometheus.yml.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: agent-collector
+    static_configs:
+      - targets: [otel-collector:9464]

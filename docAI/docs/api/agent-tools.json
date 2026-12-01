@@ -1,0 +1,1427 @@
+[
+  {
+    "name": "user.ask",
+    "version": "1.0",
+    "description": "Ask the authenticated user for missing business information",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "agent:run"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.search",
+    "version": "1.0",
+    "description": "搜索有权访问的文档",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "keyword": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.get",
+    "version": "1.0",
+    "description": "读取真实文档或历史版本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.metadata",
+    "version": "1.0",
+    "description": "读取真实文档或历史版本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.content.read",
+    "version": "1.0",
+    "description": "读取真实文档或历史版本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.version.list",
+    "version": "1.0",
+    "description": "读取真实文档或历史版本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.create",
+    "version": "1.0",
+    "description": "确认后创建空文档或从已有授权fileId导入；正文后续通过编辑器保存",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fileId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.metadata.update",
+    "version": "1.0",
+    "description": "确认后修改标题、分类或标签，不写正文",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "changeLog": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "title"
+          ]
+        },
+        {
+          "required": [
+            "category"
+          ]
+        },
+        {
+          "required": [
+            "tags"
+          ]
+        }
+      ]
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.version.restore",
+    "version": "1.0",
+    "description": "确认后恢复指定文档历史版本，会修改当前正文",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "versionNumber": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "versionNumber"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "DESTRUCTIVE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.comment.list",
+    "version": "1.0",
+    "description": "读取有权访问文档的评论或回复",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.comment.get",
+    "version": "1.0",
+    "description": "读取有权访问文档的评论或回复",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "commentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.comment.replies",
+    "version": "1.0",
+    "description": "读取有权访问文档的评论或回复",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "commentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.comment.create",
+    "version": "1.0",
+    "description": "确认后添加评论或回复已有parentId评论",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.comment.delete",
+    "version": "1.0",
+    "description": "确认后删除本人评论，Java再次校验归属",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "commentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "DESTRUCTIVE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.annotation.list",
+    "version": "1.0",
+    "description": "读取文档批注，可按批注ID或行号查询",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.annotation.get",
+    "version": "1.0",
+    "description": "读取文档批注，可按批注ID或行号查询",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotationId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "annotationId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.annotation.by_line",
+    "version": "1.0",
+    "description": "读取文档批注，可按批注ID或行号查询",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "documentId",
+        "lineNumber"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "document.annotation.create",
+    "version": "1.0",
+    "description": "确认后添加文档批注，位置由实际行号和偏移指定",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotationType": {
+          "enum": [
+            "highlight",
+            "comment",
+            "note"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lineNumber": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "startOffset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "endOffset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "documentId",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.annotation.update",
+    "version": "1.0",
+    "description": "确认后修改本人批注的内容、类型和颜色",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotationType": {
+          "enum": [
+            "highlight",
+            "comment",
+            "note"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotationId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "annotationId",
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.annotation.delete",
+    "version": "1.0",
+    "description": "确认后删除本人批注",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotationId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "documentId",
+        "annotationId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "DESTRUCTIVE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "interview.start",
+    "version": "1.0",
+    "description": "根据已上传且有权限读取的简历文档开始模拟面试，返回interviewId和第一题",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "resumeDocumentId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Resumedocumentid",
+          "type": "string"
+        },
+        "targetRole": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Targetrole",
+          "type": "string"
+        },
+        "jobDescription": {
+          "default": "",
+          "maxLength": 10000,
+          "title": "Jobdescription",
+          "type": "string"
+        },
+        "maxQuestions": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Maxquestions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "resumeDocumentId",
+        "targetRole"
+      ],
+      "title": "StartInterview",
+      "type": "object"
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "agent:run",
+      "document:read",
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "interview.answer",
+    "version": "1.0",
+    "description": "提交当前题号和用户实际回答，获取点评及下一题；不要替用户编造回答",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "maxLength": 12000,
+          "minLength": 1,
+          "title": "Answer",
+          "type": "string"
+        },
+        "questionNumber": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Questionnumber",
+          "type": "integer"
+        },
+        "interviewId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Interviewid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "answer",
+        "questionNumber",
+        "interviewId"
+      ],
+      "title": "InterviewAnswerTool",
+      "type": "object"
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "agent:run",
+      "document:read",
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "interview.get",
+    "version": "1.0",
+    "description": "读取本人模拟面试进度与实际问答历史",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "interviewId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Interviewid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interviewId"
+      ],
+      "title": "InterviewIdentity",
+      "type": "object"
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "agent:run",
+      "document:read",
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "interview.report",
+    "version": "1.0",
+    "description": "结束本人模拟面试，依据实际回答生成报告；已结束时返回原报告",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "interviewId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Interviewid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interviewId"
+      ],
+      "title": "InterviewIdentity",
+      "type": "object"
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "agent:run",
+      "document:read",
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "interview.list",
+    "version": "1.0",
+    "description": "列出本人最近的模拟面试",
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "agent:run",
+      "document:read",
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "text.summarize",
+    "version": "1.0",
+    "description": "总结文本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maxLength": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "text.analyze",
+    "version": "1.0",
+    "description": "统计文本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "text.keywords",
+    "version": "1.0",
+    "description": "提取关键词",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "text.correct",
+    "version": "1.0",
+    "description": "按要求润色或纠正文稿",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instruction": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "content",
+        "instruction"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "file.download_url",
+    "version": "1.0",
+    "description": "获取已授权文件下载地址",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "objectName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucketName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "objectName"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "file:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "file.restore",
+    "version": "1.0",
+    "description": "管理员确认后从回收站恢复",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "recycleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucketName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "newObjectName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "recycleId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "file:write"
+    ],
+    "required_roles": [
+      "admin"
+    ],
+    "risk_level": "DESTRUCTIVE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "file.version.list",
+    "version": "1.0",
+    "description": "查询文件历史版本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "objectName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucketName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "objectName"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "file:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "file.version.switch",
+    "version": "1.0",
+    "description": "管理员确认后切换文件版本",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "objectName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bucketName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "targetVersionId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "objectName",
+        "targetVersionId"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "file:write"
+    ],
+    "required_roles": [
+      "admin"
+    ],
+    "risk_level": "DESTRUCTIVE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": false,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "recycle.list",
+    "version": "1.0",
+    "description": "查看有权访问的回收站",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "bucketName": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "file:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "file.delete",
+    "version": "1.0",
+    "description": "确认后删除本人有权管理的文档或文件",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fileId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "documentId"
+          ]
+        },
+        {
+          "required": [
+            "fileId"
+          ]
+        }
+      ]
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "file:write"
+    ],
+    "required_roles": [],
+    "risk_level": "DESTRUCTIVE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": true,
+    "enabled": true
+  },
+  {
+    "name": "document.write_patch",
+    "version": "1.0",
+    "description": "生成前端编辑补丁，不保存文件；由用户编辑器保存",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "documentId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1
+        },
+        "writeMode": {
+          "enum": [
+            "append",
+            "overwrite",
+            "replace-selection",
+            "insert"
+          ]
+        },
+        "contentFormat": {
+          "enum": [
+            "plain_text",
+            "html"
+          ]
+        },
+        "changeLog": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selectionText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "insertAfterText": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "document:write"
+    ],
+    "required_roles": [],
+    "risk_level": "WRITE",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "html.ppt.generate",
+    "version": "1.0",
+    "description": "按大纲生成HTML演示文稿",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "outline": {
+          "type": "string",
+          "minLength": 1
+        },
+        "theme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "outline"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "text:use"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "knowledge.search",
+    "version": "1.0",
+    "description": "按用户和知识库检索，返回前Java再次授权",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1
+        },
+        "topK": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "knowledge:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  },
+  {
+    "name": "knowledge.query",
+    "version": "1.0",
+    "description": "基于有权访问的文档片段回答，返回编号来源、文档ID、版本和片段；无来源不生成回答",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1
+        },
+        "topK": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "output_schema": {},
+    "required_scopes": [
+      "knowledge:read"
+    ],
+    "required_roles": [],
+    "risk_level": "READ",
+    "timeout": 5,
+    "retry_policy": 0,
+    "idempotent": true,
+    "requires_confirmation": false,
+    "enabled": true
+  }
+]

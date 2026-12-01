@@ -1,0 +1,8 @@
+# yudao-gateway application.yaml lb routes, using actual Java spring.application.name.
+gateway:
+  route:
+    user-uri: lb://user
+    ai-uri: lb://ai-service
+    document-uri: lb://document
+    document-ws-uri: lb:ws://document
+    agent-uri: ${AGENT_SERVICE_URI:http://agent-service:8090}

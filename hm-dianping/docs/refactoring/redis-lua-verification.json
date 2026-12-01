@@ -1,0 +1,14 @@
+{
+  "redis_image": "redis:7.2-alpine",
+  "parallel_requests": 1000,
+  "stock_initial": 100,
+  "accepted": 100,
+  "sold_out": 900,
+  "stock_final": 0,
+  "stream_orders_after_first_round": 100,
+  "same_user_requests": 100,
+  "same_user_accepted": 1,
+  "same_user_duplicate": 99,
+  "unlock_owner_check": "passed",
+  "scope": "Redis Lua only; not Java consumer or MySQL order consistency"
+}

@@ -1,0 +1,57 @@
+# Secret-file pattern: docker/awesome-compose nginx-flask-mysql/compose.yaml.
+# Combine with docker-compose-services.yml; user alone receives the signing key.
+services:
+  user:
+    environment:
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      DOC_AI_JWT_PUBLIC_KEY: file:/run/secrets/docai_jwt_public
+      DOC_AI_AGENT_SERVICE_TOKEN: ${DOC_AI_AGENT_SERVICE_TOKEN:-}
+      DOC_AI_JWT_PRIVATE_KEY: file:/run/secrets/docai_jwt_private
+    secrets:
+      - docai_jwt_public
+      - docai_jwt_private
+  gateway:
+    environment:
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      DOC_AI_JWT_PUBLIC_KEY: file:/run/secrets/docai_jwt_public
+      DOC_AI_AGENT_SERVICE_TOKEN: ${DOC_AI_AGENT_SERVICE_TOKEN:-}
+    secrets:
+      - docai_jwt_public
+  ai:
+    environment:
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      DOC_AI_JWT_PUBLIC_KEY: file:/run/secrets/docai_jwt_public
+      DOC_AI_AGENT_SERVICE_TOKEN: ${DOC_AI_AGENT_SERVICE_TOKEN:-}
+    secrets:
+      - docai_jwt_public
+  document:
+    environment:
+      DOC_AI_KNOWLEDGE_EVENTS_ENABLED: ${DOC_AI_KNOWLEDGE_EVENTS_ENABLED:-false}
+      DOC_AI_KNOWLEDGE_EVENT_QUEUE: ${DOC_AI_KNOWLEDGE_EVENT_QUEUE:-docAI.agent.runs.v1}
+      DOC_AI_AGENT_TOKEN_VAULT_KEY: ${DOC_AI_AGENT_TOKEN_VAULT_KEY:-}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      DOC_AI_JWT_PUBLIC_KEY: file:/run/secrets/docai_jwt_public
+      DOC_AI_AGENT_SERVICE_TOKEN: ${DOC_AI_AGENT_SERVICE_TOKEN:-}
+    secrets:
+      - docai_jwt_public
+secrets:
+  docai_jwt_public:
+    file: ${DOC_AI_JWT_PUBLIC_KEY_FILE:?Provide the external public PEM file path}
+  docai_jwt_private:
+    file: ${DOC_AI_JWT_PRIVATE_KEY_FILE:?Provide the external private PEM file path}

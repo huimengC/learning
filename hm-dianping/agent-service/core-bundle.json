@@ -1,0 +1,39 @@
+{
+  "package": "learning-agent-core",
+  "version": "1.1.0",
+  "wheel": "learning_agent_core-1.1.0-py3-none-any.whl",
+  "sha256": "d98e6ad9823a9a7f835cb033bb2aceb4a7f3bfc15b390ee22390a2bf2a1f0700",
+  "source": "../python-agent-core",
+  "source_files": {
+    "src/learning_agent/__init__.py": "f318db5434dac6e2c9227f72310189f1ccd48553d881ee9e6b51724a2cd91233",
+    "src/learning_agent/api.py": "5f4891b9684534d3c1432f0233f23237f34f85272217bf8fc770beefb36db15b",
+    "src/learning_agent/auth.py": "e312ea733d6bdc5aef4513f2d4382d211501eb02ea5851674dc646e055c5a63e",
+    "src/learning_agent/bootstrap.py": "55d04e7b22c5f32df0810927bdfd95d836c62d94a68b86c6c09672e24cb2889b",
+    "src/learning_agent/document_events.py": "770470206617882d32b2246bebb9f2c28b92352de4bf084a30216a2048e083ba",
+    "src/learning_agent/knowledge.py": "0b95a11a8bc88ba7aec28c5c4b264de48544467782f3879c605f0280758a7465",
+    "src/learning_agent/knowledge_api.py": "919fb713610609223abc6a7907f572fefdfa45bb039b0fcdf5db467ed4beae16",
+    "src/learning_agent/model.py": "10ef4153642e653677619eaa57fbfe91286eaac8180a0b95eaa34e3936c8f270",
+    "src/learning_agent/observability.py": "d6db960bb753b2bd6faa8028dce9d5b6a11b3b3653e871f6f31f3b41c9e8e0c2",
+    "src/learning_agent/queue.py": "4bc73a13d24c2cbb6c551ad9f44f21c4f6f5170075c894d794e5dc0a46212bff",
+    "src/learning_agent/runtime.py": "e0a7bc98cff2efef0321f75350e3d8f799ae01eb5041a841bcc57cf85c1d6cdd",
+    "src/learning_agent/schemas.py": "fd291b3683645205502937f163cf100e19d25cbd42e279601bd143a3334ff907",
+    "src/learning_agent/settings.py": "c598c10ed16d23dd12de38d034da34e4f42e3a174764c9f475f5c0d6c2d1500e",
+    "src/learning_agent/store.py": "566eda9b842fa250162247a67a5dfb1c9f94b6f236666a613c366e9025610147",
+    "src/learning_agent/tools.py": "39c192c7c9f7cbba66e957458ec20aeda1fa64b181f6fc1de456c46271d44979"
+  },
+  "tests": {
+    "test_api.py": "74baf6d2991bdb980011578bcb641fae6d5e47774cc29925b7fe03e352fdabc9",
+    "test_approval_binding.py": "bc52d16621a2f4e832df2837836fe1f0fdddd40bb622f1470455b8404f964bc7",
+    "test_bootstrap.py": "eb38814fcff0c5725613a5fbc27049037b81d9068b827f0eef467ddb51fb4c85",
+    "test_document_events.py": "d05ae4cb7d8f8633b5c2f32f0de50f053d9d7e75f6abe77ff4a04269d17945e5",
+    "test_http_model.py": "f46c4fb5dbb71c4c21df518557ec0a94edb81d73a92d0d232aaeca9006fe0278",
+    "test_knowledge.py": "50e89943f4ff5223dc7884048ca936ed6bc5f63e06c7ac7b6b4282ff3739cbe0",
+    "test_observability.py": "390d01b1f6d42b9a4cd0895be3e483d81e32f49d3564cab9b69e426a82861b2f",
+    "test_redis_persistence.py": "84230014e2ee495ad5e86df7b7c1e66351ba5400eeac75a6f80ebde48d472024",
+    "test_runtime.py": "461aeb77ff8cc54e0d6288d821044d45fb6b8dd2f1777c511b74aa3749a628c8"
+  },
+  "constraints": {
+    "requirements-tested.txt": "5523f5eb2032ef07c99f918aed5a3ba51b694e37eca3f55776bf28d339ec64ee",
+    "requirements-telemetry.txt": "b3afa71051fe57dd3085fecb53e71aca38c9c260bf6ca4139b858160244956cc"
+  }
+}

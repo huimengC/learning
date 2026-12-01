@@ -1,0 +1,20 @@
+# Enable with --spring.profiles.include=cache; authentication still applies to actuator paths.
+# Caffeine settings follow its public builder; outbox retry settings follow transaction-outbox.
+hmdp:
+  shop-cache:
+    maximum-size: 10000
+    local-ttl: 2s
+    redis-ttl: 30m
+    stale-retention: 5m
+    bloom-expected-insertions: 1000000
+    bloom-false-probability: 0.001
+    warmup-size: 100
+    outbox-batch-size: 100
+    outbox-retry-seconds: 5
+    outbox-poll-ms: 250
+    bloom-check-ms: 60000
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus

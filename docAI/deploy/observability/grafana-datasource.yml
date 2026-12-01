@@ -1,0 +1,10 @@
+# grafana/grafana conf/provisioning/datasources/sample.yaml.
+apiVersion: 1
+datasources:
+  - name: Learning Prometheus
+    uid: learning-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

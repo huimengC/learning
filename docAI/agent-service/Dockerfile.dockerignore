@@ -1,0 +1,8 @@
+**
+!agent-service/
+!agent-service/**
+agent-service/.env
+agent-service/**/*.pem
+agent-service/**/__pycache__/
+agent-service/**/.pytest_cache/
+agent-service/**/*.egg-info/

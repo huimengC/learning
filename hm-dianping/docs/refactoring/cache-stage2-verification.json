@@ -1,0 +1,82 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "command": "mvn '-Dtest=ShopCacheDeliveryTest,ShopCacheIntegrationTest,CacheClientLockTest,VoucherAuthenticationTest' '-Dcache.integration=true' test",
+  "result": "BUILD SUCCESS",
+  "containers": [
+    "hm-cache-stage2-mysql:mysql:8.4.13:16606",
+    "hm-cache-stage2-redis:redis:7.4.2-alpine:16680"
+  ],
+  "schema": "hmdp_cachetest",
+  "total": 26,
+  "suites": [
+    {
+      "name": "com.hmdp.utils.ShopCacheDeliveryTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.001",
+      "cases": [
+        "durableCacheMigrationIsPackaged"
+      ]
+    },
+    {
+      "name": "com.hmdp.utils.ShopCacheIntegrationTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "15.02",
+      "cases": [
+        "redisDisconnectionFallsBackToRealDatabase",
+        "invalidationDuringLoadNeverRepopulatesEitherCacheWithTheOldVersion",
+        "insertsAddBloomBeforeCommitAndRollbackLeavesNoDatabaseOrEvent",
+        "committedEventsInvalidateRedisAndOtherInstanceLocalCache",
+        "warmupPopulatesBloomAndHotKeysAndExportsMetrics",
+        "failedDeliveryRemainsDurableAndCanBeRetried",
+        "lostBitsetNeverCreatesFalseNegativesForOldShopsAfterANewInsert",
+        "logicalExpiryReturnsStaleThenRebuildsFromTheDatabase",
+        "aMissingOutboxTableRollsBackTheShopUpdate",
+        "oneThousandConcurrentLocalMissesHaveOneDatabaseLoad",
+        "l1ThenRedisAndDatabaseHaveDistinctHits",
+        "bloomRejectsMissingIdsButNeverRejectsBeforeWarmup"
+      ]
+    },
+    {
+      "name": "com.hmdp.utils.CacheClientLockTest",
+      "tests": "8",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.23",
+      "cases": [
+        "databaseFailureReleasesTheOwnedLock",
+        "contentionRechecksCacheWithoutDeletingTheHoldersLock",
+        "logicalExpiryRebuildUsesAtomicOwnerRelease",
+        "expiredLockDoesNotDeleteNewOwner",
+        "failedAcquisitionNeverReleasesAnotherOwner",
+        "eachAcquisitionUsesANewToken",
+        "interruptedWaitPreservesInterruptFlag",
+        "rebuildQueueIsBoundedAndHasAShutdownHook"
+      ]
+    },
+    {
+      "name": "com.hmdp.config.VoucherAuthenticationTest",
+      "tests": "5",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.246",
+      "cases": [
+        "anonymousCannotCreateSeckillVoucher",
+        "loggedInUserCanCreateSeckillVoucher",
+        "anonymousCanReadShopVouchers",
+        "loggedInUserCanCreateVoucher",
+        "anonymousCannotCreateVoucher"
+      ]
+    }
+  ],
+  "log": "E:\\refactor-references\\hm-cache-stage2-final.log",
+  "race_red_log": "E:\\refactor-references\\hm-cache-race-red.log"
+}

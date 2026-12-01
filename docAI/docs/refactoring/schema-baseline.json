@@ -1,0 +1,5 @@
+{
+  "file": "mysql-schema.sql",
+  "sha256": "26f59eda5a87687dfe997cf7c1af5446793d0210da9c710cdbd868d3600ec112",
+  "migration_applied": false
+}

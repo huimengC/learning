@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  user:
+    image: learning/docai-user:local
+    build: ./user-service
+    deploy:
+      mode: replicated
+      replicas: 2
+      placement:
+        constraints: ["node.hostname == ${DOC_AI_NODE1_HOST}"]
+      restart_policy:
+        condition: on-failure
+    environment:
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: ${NACOS_USERNAME}
+      NACOS_PASSWORD: ${NACOS_PASSWORD}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/doc_ai?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+    networks:
+      - docai-network
+    ports:
+      - "8081:8081"
+
+  gateway:
+    image: learning/docai-gateway:local
+    build: ./gateway-service
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints: ["node.hostname == ${DOC_AI_MANAGER_HOST}"]
+      restart_policy:
+        condition: on-failure
+    environment:
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: ${NACOS_USERNAME}
+      NACOS_PASSWORD: ${NACOS_PASSWORD}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks:
+      - docai-network
+    ports:
+      - "8080:8080"
+
+networks:
+  docai-network:
+    external: true

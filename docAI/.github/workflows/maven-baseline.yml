@@ -1,0 +1,113 @@
+# Adapted from YunaiV/yudao-cloud@ac93202099e5fb2ddcd95413f4146506dedf34d7:.github/workflows/maven.yml
+# Minimal token permissions and immutable checkout reference: langgenius/dify@3358a6858e1220c50809f8bfbf4b85fbd01cb500:.github/workflows/web-tests.yml
+name: Refactoring quality checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: order-test-only
+          MYSQL_DATABASE: docai_file_operations_test
+        ports: ['23306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -porder-test-only" --health-interval 5s --health-timeout 5s --health-retries 30
+      rabbitmq:
+        image: rabbitmq:4.1
+        env:
+          RABBITMQ_DEFAULT_USER: offline
+          RABBITMQ_DEFAULT_PASS: offline-integration-only
+        ports: ['25679:5672']
+        options: --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      DOC_AI_FILE_INTEGRATION: 'true'
+      DOC_AI_FILE_BROKER_INTEGRATION: 'true'
+      DOC_AI_DOCUMENT_STORAGE_INTEGRATION: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve JDK version from the project
+        id: jdk
+        run: |
+          python3 -I - <<'EOF' >> "$GITHUB_OUTPUT"
+          import xml.etree.ElementTree as ET
+          ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
+          v = (ET.parse('pom.xml').getroot().findtext('m:properties/m:java.version', namespaces=ns) or '').strip().removeprefix('1.')
+          if not v.isdigit():
+              raise SystemExit(f'Invalid properties/java.version: {v!r}')
+          print(f'version={v}')
+          EOF
+      - name: Set up the declared JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          java-version: ${{ steps.jdk.outputs.version }}
+          distribution: temurin
+          cache: maven
+          cache-dependency-path: '**/pom.xml'
+      - name: Start isolated document object storage
+        run: |
+          docker exec -e MYSQL_PWD=order-test-only ${{ job.services.mysql.id }} mysql -uroot -e 'CREATE DATABASE docai_document_storage_test'
+          docker run -d --name document-minio-test -p 19091:9000 -e MINIO_ROOT_USER=offline-storage -e MINIO_ROOT_PASSWORD=offline-storage-integration-only quay.io/minio/minio:RELEASE.2025-09-06T17-38-46Z server /data
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:19091/minio/health/ready; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Run isolated regression tests
+        run: mvn -B '-Dtest=*Test,!AllModelsTest' '-Dsurefire.failIfNoSpecifiedTests=false' test
+      - name: Package all modules
+        run: mvn -B -DskipTests package
+  agent:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:8.2.3
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_AGENT_REDIS_URL: redis://127.0.0.1:6379/0
+    defaults:
+      run:
+        working-directory: agent-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: '3.13'
+      - name: Install the independently shipped Core and adapter
+        run: |
+          uv venv
+          uv pip install -r requirements-tested.txt -r requirements-telemetry.txt
+          uv pip install --no-deps wheels/learning_agent_core-1.1.0-py3-none-any.whl .
+          uv pip install 'pytest>=8,<10' 'fakeredis[lua]>=2.28,<3'
+      - name: Verify wheel digest and offline workflows with real RedisSaver
+        run: |
+          .venv/bin/python -c "import json,hashlib,pathlib; m=json.loads(pathlib.Path('core-bundle.json').read_text()); assert hashlib.sha256((pathlib.Path('wheels')/m['wheel']).read_bytes()).hexdigest()==m['sha256']"
+          .venv/bin/python -m pytest tests -q
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vue-test-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: vue-test-app/package-lock.json
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build

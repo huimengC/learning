@@ -1,0 +1,36 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: hmdp
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${HMDP_DATABASE_URL:jdbc:mysql://127.0.0.1:3306/hmdp?useSSL=false&serverTimezone=UTC}
+    username: ${HMDP_DATABASE_USER:root}
+    password: ${HMDP_DATABASE_PASSWORD}
+  jackson:
+    default-property-inclusion: non_null
+  data:
+    redis:
+      host: ${HMDP_REDIS_HOST:127.0.0.1}
+      password: ${HMDP_REDIS_PASSWORD:}
+      port: ${HMDP_REDIS_PORT:6379}
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 10
+          min-idle: 1
+          time-between-eviction-runs: 10s
+mybatis-plus:
+  type-aliases-package: com.hmdp.entity # 别名扫描包
+logging:
+  level:
+    com.hmdp: debug
+  pattern:
+    dateformat: mm:ss.SSS
+
+# Spring Boot 4.0 OtlpTracingProperties + Micrometer OTLP; disabled for offline runs.
+management.tracing.export.enabled: ${OTEL_ENABLED:false}
+management.opentelemetry.tracing.export.otlp.endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://otel-collector:4318/v1/traces}
+management.otlp.metrics.export.enabled: ${OTEL_ENABLED:false}
+management.otlp.metrics.export.url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://otel-collector:4318/v1/metrics}

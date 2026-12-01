@@ -1,0 +1,5 @@
+{
+  "file": "src/main/resources/db/hmdp.sql",
+  "sha256": "5812d7f9eb97fe27990a8741b1d06dec4404844c40180e945a35b60a3068c406",
+  "migration_applied": false
+}

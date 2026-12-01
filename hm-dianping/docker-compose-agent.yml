@@ -1,0 +1,56 @@
+# Dify api/Dockerfile + official RedisSaver/RabbitMQ deployment pattern.
+services:
+  agent-service:
+    restart: unless-stopped
+    image: learning/hmdp-agent:local
+    build:
+      context: .
+      dockerfile: agent-service/Dockerfile
+    env_file: ./agent-service/.env
+    environment:
+      REDIS_URL: redis://agent-redis:6379/0
+      QUEUE_BACKEND: redis
+    secrets:
+      - source: jwt-public
+        target: jwt-public.pem
+    ports:
+      - "127.0.0.1:8091:8090"
+    depends_on:
+      agent-redis:
+        condition: service_healthy
+    networks: [agent-network, business-network]
+  agent-worker:
+    restart: unless-stopped
+    image: learning/hmdp-agent:local
+    command: [python, -m, app.main]
+    env_file: ./agent-service/.env
+    environment:
+      REDIS_URL: redis://agent-redis:6379/0
+      QUEUE_BACKEND: redis
+    secrets:
+      - source: jwt-public
+        target: jwt-public.pem
+    depends_on:
+      agent-redis:
+        condition: service_healthy
+    networks: [agent-network, business-network]
+  agent-redis:
+    image: redis:8.2.3-alpine
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [agent-redis-data:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [agent-network]
+secrets:
+  jwt-public:
+    file: ${AGENT_JWT_PUBLIC_KEY_FILE:?Provide the Java issuer public key file}
+volumes:
+  agent-redis-data:
+networks:
+  agent-network:
+  business-network:
+    external: true
+    name: ${AGENT_BUSINESS_NETWORK:?Provide the Java service Docker network name}

@@ -1,0 +1,1204 @@
+learning 仓库重构：现状审计与总体实施方案
+我会把这项工作按照一个真实的软件重构项目来推进，而不是简单地增加几个模块或替换 Agent 框架。
+
+整个过程分为两个阶段：
+1. 架构审计与方案设计：先弄清楚现有代码、业务链路、技术依赖和潜在问题，确定重构边界。
+2. 分阶段代码实施：方案确定后，基于现有项目创建独立重构分支，逐步完成改造，保留原有业务能力，并通过测试验证。
+我已经开始检查 GitHub 仓库的实际内容，而不是仅根据项目名称和你的描述推测架构。
+
+仓库地址：huimengC/learning
+
+当前检查的基准是 main 分支。
+一、仓库初步审计结果
+GitHub 仓库
+可访问
+
+learning
+huimengC/learning · main · Public
+
+79
+hm-dianping 文件数
+
+516
+docAI 文件数
+
+
+
+- hm-dianping/：Spring Boot 单体后端项目。
+- docAI/：包含多个 Java 微服务、Vue 前端、基础设施部署文件和 AI 服务的综合项目。
+
+1.1 hm-dianping：现有架构
+已经确认的主要技术栈：
+技术	当前情况
+Java	Java 8
+Spring Boot	2.3.12.RELEASE
+ORM	MyBatis-Plus 3.4.3
+Redis	Spring Data Redis、Lettuce
+分布式锁	Redisson 3.13.6
+数据库	MySQL
+工具库	Hutool
+
+目前的代码结构：
+hm-dianping/
+├── pom.xml
+└── src/
+    ├── main/
+    │   ├── java/com/hmdp/
+    │   │   ├── config/
+    │   │   ├── controller/
+    │   │   ├── dto/
+    │   │   ├── entity/
+    │   │   ├── mapper/
+    │   │   ├── service/
+    │   │   │   └── impl/
+    │   │   └── utils/
+    │   └── resources/
+    │       ├── application.yaml
+    │       └── db/
+    └── test/
+
+
+已经找到的核心实现：
+- CacheClient：缓存穿透、互斥锁重建、逻辑过期等缓存处理。
+- VoucherOrderServiceImpl：Redis Lua 秒杀入口、Redis Stream 消息消费、Pending List 补偿处理、Redisson 分布式锁及数据库库存扣减。
+- RedisIdWorker：分布式 ID 生成。
+- ShopServiceImpl：商铺查询及缓存业务。
+- UserServiceImpl：用户登录及用户相关业务。
+这里有一个值得重点关注的地方：现有秒杀实现已经具备 Redis 预扣库存、异步订单处理和消息消费的基础，不应该直接替换掉，而应该围绕它建立更可靠的订单状态机和异常恢复机制。
+
+另外，当前 VoucherOrderServiceImpl 引用了 seckill.lua，但初步遍历到的 hm-dianping 文件清单中没有发现这个脚本。需要在后续检查中确认它是否遗漏、是否存在其他资源加载方式。这是必须解决的构建和运行风险。
+1.2 docAI：现有架构
+docAI 的基础比 hm-dianping 更复杂，目前已经是一个多模块微服务项目。
+
+已经确认的技术栈：
+技术	当前版本或用途
+Java	Java 17
+Spring Boot	3.2.0
+Spring Cloud	2023.0.3
+Spring Cloud Alibaba	2023.0.1.0
+Nacos	服务注册与发现
+Spring Cloud Gateway	API 网关
+MyBatis-Plus	数据持久化
+MySQL	业务数据库
+Redis	缓存及向量检索相关能力
+RabbitMQ	异步消息
+MinIO	文件对象存储
+Vue 3 + Vite	前端
+
+目前的模块结构：
+docAI/
+├── common/                 # 公共组件、JWT、异常、工具
+├── gateway-service/        # API网关、鉴权、限流
+├── user-service/           # 用户管理
+├── file-service/           # 文件管理、MinIO
+├── document-service/       # 文档管理、版本、协作
+├── ai-service/             # 现有Java AI/Agent服务
+├── vue-test-app/           # Vue前端
+│
+├── docker-compose-infra.yml
+├── docker-compose-services.yml
+├── docker-compose-monitoring.yml
+├── mysql-schema.sql
+├── DEPLOY.md
+└── readme.md
+
+
+这里有一个重要的架构判断：
+
+docAI 不应该因为 Agent 改用 Python，就把原有 ai-service、document-service 和 file-service 全部推翻。
+
+建议保留 Java 微服务作为业务系统的核心，新增独立的 Python Agent 服务，将 Agent 的规划、推理、工具调用和工作流执行能力迁移过去。
+
+这样可以最大程度保留已经完成的文档管理、文件管理、权限、版本控制和协同编辑能力。
+1.3 docAI 当前 Agent 实现情况
+我已经确认，当前 Agent 并不是简单的模型问答，而是包含了一套相对完整的自定义执行体系。
+
+目前主要实现包括：
+现有模块	已有能力
+AgentExecutionService	Agent 任务规划、执行和续接
+AgentToolRegistry	工具注册与工具定义
+AgentApprovalService	危险操作审批
+AgentTaskRegistry	Agent 任务状态管理
+AgentReflectionService	执行反思
+AgentProgressBroadcaster	执行进度推送
+ConversationManager	对话管理
+ContextManager	上下文管理
+KnowledgeBase	知识库检索
+SkillRegistry	Skill 注册
+SkillExecutorService	Skill 执行
+
+现有工具已经覆盖：
+- RAG 问答与知识检索。
+- 文本摘要、文本分析、关键词提取、文本纠错。
+- 文件上传、下载、删除、恢复。
+- 文件版本查询和版本切换。
+- 文档读取和文档写入。
+- HTML PPT 生成。
+- 用户交互和危险操作确认。
+这意味着重构时应该保留现有 Agent 的业务能力清单，重新设计底层执行引擎，而不是简单地把 Java 类翻译成 Python 类。
+
+目前在仓库的跟踪文件中尚未发现 Python Agent 实现；现有 Agent、RAG 和工具执行代码主要集中在 Java ai-service 中，且该模块直接引入了 Spring AI 依赖。
+
+因此，docAI 的 Agent 迁移属于一次完整的服务边界调整，而不只是依赖替换。
+二、现状中的关键问题
+这里不只是技术版本老旧的问题。我更关注那些在并发、故障恢复、权限控制和多实例部署时可能产生真实业务问题的地方。
+2.1 hm-dianping 的重点问题
+高优先级：秒杀可靠性
+问题一：秒杀消息消费存在明显缺陷。
+
+在 VoucherOrderServiceImpl 中发现：
+1. 消息从 stream.orders 读取，但确认消息时使用的是 s1，Stream 名称不一致。
+2. 代码中没有发现 Redis Consumer Group 的初始化逻辑。
+3. createVoucherOrder() 获取分布式锁失败时直接返回，外层消费者仍然会执行 ACK，可能造成订单消息丢失。
+4. 消费者处理异常时进入 Pending List 补偿，但没有完善的重试次数、死信队列和失败告警机制。
+5. 消费者只有一个固定线程，缺少可配置的并发消费能力和优雅关闭机制。
+问题二：订单创建缺少完整的事务保护。
+
+当前执行顺序是：
+获取用户分布式锁
+       |
+       v
+查询是否重复下单
+       |
+       v
+MySQL 扣减库存
+       |
+       v
+保存订单
+       |
+       v
+释放分布式锁
+
+
+目前 createVoucherOrder() 没有事务注解，数据库库存扣减和订单保存不是一个明确的原子事务。
+
+此外，当前 tb_voucher_order 只有订单 ID 主键，没有发现 (user_id, voucher_id) 唯一约束。
+
+因此，不能仅依赖 Redis 中的重复购买判断和分布式锁保证最终的数据一致性。
+
+问题三：Lua 秒杀脚本存在交付缺口。
+
+当前代码通过：
+new ClassPathResource("seckill.lua")
+
+
+加载脚本，但在仓库当前 main 分支的 hm-dianping 文件清单中没有找到对应的 seckill.lua。
+
+因此，现阶段不能确认实际 Lua 脚本的库存判断、重复购买校验、Stream 消息写入是否完全处于同一个原子执行过程。
+
+这个问题必须在重构第一阶段解决。
+高优先级：缓存锁安全
+问题四：CacheClient 存在锁释放风险。
+
+当前 queryWithMutex() 有这样的逻辑：
+if (!isLock) {
+    Thread.sleep(50);
+    return queryWithMutex(...);
+}
+
+
+但外层 finally 无论是否成功获取锁，都会执行：
+unlock(lockKey);
+
+
+这意味着没有获得锁的线程，也可能删除其他线程持有的锁。
+
+另外，当前锁使用固定值 "1"，释放时直接执行 Redis DEL，没有校验锁持有者身份。
+
+应该改成：
+- 每次加锁使用唯一 Token。
+- 释放锁通过 Lua 比较 Token 后删除。
+- 使用有明确超时和重试边界的锁策略。
+- 避免递归重试造成线程堆积。
+- 对缓存重建线程池增加队列上限、拒绝策略和关闭机制。
+问题五：所谓的多级缓存目前还没有形成真正的多级架构。
+
+从现有 POM 和代码来看，已经实现了 Redis 缓存及多种缓存保护策略，但没有发现 Caffeine 本地缓存实现。
+
+因此，我建议把真正的多级缓存作为此次重构的一个明确目标：
+              请求
+                |
+                v
+       Caffeine 本地缓存 L1
+                |
+          缓存未命中
+                |
+                v
+          Redis 缓存 L2
+                |
+          缓存未命中
+                |
+                v
+             MySQL
+
+
+同时增加缓存版本号、更新事件、延迟双删或基于 Outbox（事务发件箱）的缓存失效通知，避免只依靠简单的数据库更新后删除缓存。
+2.2 docAI 的重点问题
+问题一：Agent 执行引擎职责过于集中。
+
+AgentExecutionService.java 有 2419 行，承担了：
+- 模型规划。
+- 任务执行。
+- 工具调度。
+- 参数验证。
+- 依赖解析。
+- 执行重试。
+- 上下文变量解析。
+- 反思与重新规划。
+- 危险操作审批。
+- 任务状态管理。
+- 最终答案生成。
+这些能力本身有价值，但不应该全部放在一个 Service 中。
+
+重构后应拆成独立的 Agent Runtime（智能体运行时）、Planner（规划器）、Workflow Engine（工作流引擎）、Tool Registry（工具注册中心）、Tool Executor（工具执行器）、Approval Service（审批服务）等模块。
+
+问题二：工具注册存在重复体系。
+
+目前同时存在：
+- AgentToolRegistry
+- SkillRegistry
+- SkillExecutorService
+- InternalService
+- SkillExecutor
+而且工具调用在 AgentExecutionService.dispatchTool() 中通过硬编码 switch 分发。
+
+这不利于扩展工具，也容易产生权限规则不一致的问题。
+
+建议统一成一套工具协议，内置工具通过注册机制加载，后续再支持 HTTP 插件和 MCP（模型上下文协议）工具适配器。
+
+问题三：危险操作审批需要加强。
+
+已经发现 AgentApprovalService 使用 Redis 保存审批令牌，具备过期时间和参数指纹校验，这个设计值得保留。
+
+但当前令牌验证是先 GET、再 DELETE，不是一个原子操作；并发请求可能重复消费同一个令牌。
+
+此外，指纹目前没有覆盖所有可能影响操作目标的参数。
+
+需要升级为：
+- Redis Lua 原子校验并消费令牌。
+- 绑定用户、工具、完整参数摘要和任务 ID。
+- 审批令牌一次性使用。
+- 明确操作风险等级。
+- 所有写操作由 Java 业务服务再次执行权限校验。
+问题四：Agent 任务状态还不够适合分布式部署。
+
+AgentTaskRegistry 虽然已经支持 Redis 持久化，但仍然保留本地任务缓存。
+
+其中取消任务主要依赖本地 Map。若任务运行在实例 A，而取消请求到达实例 B，取消状态可能无法正确传递给实例 A。
+
+这需要改成基于 Redis 原子状态更新和持久化任务状态的分布式任务管理。
+
+问题五：RAG（检索增强生成）基础需要升级。
+
+目前的知识库实现比较有特色：
+- 文档章节分段。
+- 固定长度分段。
+- 语义分段。
+- 混合分段。
+- DashScope Embedding。
+- HNSW 近似最近邻索引。
+- Redis 向量持久化。
+- BM25 和 Cross-Encoder 重排序。
+这些能力应当保留其业务思路。
+
+但当前 HNSW 索引位于 JVM 内存中，每个 AI 服务实例独立维护，启动时从 Redis 重建；知识库检索还会扫描 Redis Key，BM25 也是简化实现。
+
+这会带来多实例索引一致性、检索性能、过滤后候选数量不足等问题。
+
+我倾向于将向量检索迁移到独立的向量数据库，并由 Python 知识库模块负责索引、检索、重排序。
+
+问题六：微服务治理与部署配置不完全一致。
+
+例如：
+- README 声明使用 Nacos 服务发现，但 Gateway 当前配置使用 http://user:8081、http://ai:8083 等直连地址。
+- Sentinel 配置中存在 enabled: false，限流能力不能仅根据配置文件中的参数就认定已经启用。
+- Redis Compose 使用两个副本，但没有看到对应的 Redis Cluster 初始化配置。
+- Nacos 部署配置关闭了认证。
+- Java DocumentServiceClient 使用直接构造的 RestTemplate，没有明确的连接超时、读取超时和熔断策略。
+- Gateway 白名单包含 /api/users/**，实际范围比 README 所描述的登录、注册和刷新接口更宽。
+- Agent 进度广播存在全局 Topic，后续需要按用户身份和任务权限控制订阅。
+这些都应该进入重构清单，而不是只做代码风格调整。
+
+三、总体重构方向
+我的核心建议是：
+
+hm-dianping 保留为 Java 业务核心的模块化单体，docAI 保留为 Java 微服务体系；两个项目分别增加独立 Python Agent 服务。
+
+不建议把两个 Java 项目整体改造成 Python，也不建议将 Java 业务逻辑迁移到 Agent 服务。
+两个项目的目标技术分工
+hm-dianping
+Java
+业务核心、Redis、MySQL、秒杀、订单
+
+Python
+Agent 客服、业务工具调用、智能回复
+
+
+docAI
+Java
+用户、文件、文档、权限、协作
+
+Python
+Agent、工作流、RAG、知识库工具
+
+
+
+
+两个 Python Agent 服务可以共享一套 Agent Core（智能体核心）设计规范和公共工具协议，但建议分别部署、分别配置模型、工具权限和业务适配器。
+
+这样既能避免重复造轮子，又不会让两个项目产生不必要的运行时耦合。
+2.3 docAI 需要优先处理的安全问题
+进一步检查各微服务的 SecurityConfig、JWT 和网关后，发现一些比 Agent 重构更紧急的问题。
+P0：必须优先处理
+1. common/JwtUtils.java 中存在硬编码 JWT 签名密钥。由于仓库是公开仓库，应当把该密钥视为已经泄露，不能继续用于生产环境。
+2. user-service 对 /api/users/** 设置了 permitAll()，不只是登录和注册接口。
+3. file-service 对 /api/files/** 设置了 permitAll()。
+4. document-service 对 /api/documents/** 设置了 permitAll()，同时其 RequestUserContext 支持从 X-User-Id 请求头读取用户身份。
+5. ai-service 对 /api/ai/agent/** 设置了 permitAll()。
+6. Gateway 的 Spring Security 配置本身使用了 anyExchange().permitAll()，主要依赖自定义 AuthGlobalFilter 实现认证。
+这些配置组合在一起，尤其是在各服务端口也对外映射的情况下，不能形成可靠的纵深防御。
+
+建议把安全改造作为 docAI 的第一优先级：
+- JWT 改用外部密钥管理，优先使用 RS256 非对称签名。
+- 轮换现有签名密钥，失效旧令牌。
+- 网关只放行明确的登录、注册、刷新等公开接口。
+- Java 微服务自身也必须执行认证与授权，不能依赖网关替代。
+- 删除对未经验证的 X-User-Id 等身份头的信任。
+- 内部服务调用使用独立服务身份和用户委托身份。
+- WebSocket 增加身份验证、订阅权限控制和来源白名单。
+- 日志屏蔽 JWT、MinIO 密钥、模型 API Key 等敏感信息。
+另外，现有 FeignGlobalConfig 使用 FULL 级别请求日志，并且配置了通用重试策略。重构时应关闭生产环境的敏感请求体和认证头日志，并且只对明确幂等的调用进行自动重试。
+
+四、目标总体架构
+接下来是我建议采用的最终架构。
+4.1 hm-dianping 目标架构
+
+
+
+
+
+
+
+
+fastcampus.co.kr
+
+
+hm-dianping 仍然采用模块化单体架构，不为了架构形式而强行拆分成微服务。
+
+目标模块：
+hm-dianping/
+├── hmdp-app/
+│
+├── modules/
+│   ├── user/                 用户与认证
+│   ├── shop/                 商铺管理
+│   ├── blog/                 探店、评论、关注
+│   ├── voucher/              优惠券管理
+│   ├── seckill/              秒杀活动
+│   ├── order/                订单管理
+│   └── agent/                Agent接入层
+│
+├── infrastructure/
+│   ├── cache/                多级缓存
+│   ├── redis/                Redis及Lua
+│   ├── messaging/            消息队列
+│   ├── database/             数据访问
+│   ├── security/             认证授权
+│   └── observability/        日志、指标、追踪
+│
+├── interfaces/
+│   ├── rest/
+│   └── internal/
+│
+└── common/
+    ├── exception/
+    ├── response/
+    ├── validation/
+    └── constants/
+
+
+这里的分层不是要求一次性把所有类搬家，而是逐个业务模块迁移，保持旧接口兼容。
+4.2 hm-dianping 多级缓存设计
+缓存读取链路
+Controller / Application Service
+
+业务请求
+
+
+L1：Caffeine 本地缓存
+
+低延迟、短 TTL、进程内缓存
+
+未命中
+
+L2：Redis
+
+共享缓存、逻辑过期、空值缓存、热点数据保护
+
+未命中
+
+MySQL
+
+最终业务数据源
+
+
+缓存更新链路
+
+MySQL 事务提交 → Outbox 事件 → Redis 缓存失效 → 发布本地缓存失效通知 → 各实例清理 L1。
+
+具体处理策略：
+问题	解决方案
+缓存穿透	空值缓存、参数校验、必要时布隆过滤器
+缓存击穿	互斥锁、逻辑过期、异步重建
+缓存雪崩	TTL 随机化、缓存预热、降级与隔离
+缓存一致性	Cache Aside + Outbox + 失效通知
+热点 Key	本地缓存、热点数据预热、逻辑过期
+缓存重建拥塞	有界线程池、任务合并、限流
+多实例 L1 不一致	Redis Pub/Sub 通知及短 TTL 兜底
+
+注意：Caffeine 是 L1 缓存，Redis 是 L2 缓存，两者都不是最终数据源。业务数据仍以 MySQL 为准。
+4.3 hm-dianping 秒杀链路设计
+这是整个 hm-dianping 最需要重点验证的业务链路。
+秒杀请求与订单处理
+1. 请求入口
+   
+   用户 JWT / 登录态校验，接口限流，请求幂等校验
+2. Redis Lua 原子校验
+   
+   检查活动时间、库存、用户购买资格、请求幂等性
+3. Redis 库存预扣与消息入队
+   
+   记录用户预占资格，写入 Redis Stream
+4. 异步订单消费者
+   
+   消费者组读取消息，执行重试、Pending List 恢复和失败转移
+5. MySQL 事务
+   
+   唯一约束校验、条件扣减数据库库存、创建订单、记录事件
+6. 订单状态与补偿
+   
+   更新处理结果，执行库存补偿、释放预占资格和定期对账
+
+需要增加的核心数据库约束：
+-- 每个用户对同一张秒杀券只允许成功下单一次
+UNIQUE KEY uk_user_voucher (user_id, voucher_id)
+
+-- 幂等请求唯一
+UNIQUE KEY uk_idempotency (idempotency_key)
+
+
+实际实施时还会根据现有订单表结构补充活动 ID、请求 ID、订单状态、失败原因和补偿记录，不会直接覆盖旧表。
+
+Redis 和 MySQL 的库存关系需要明确：
+- Redis 负责高并发下的资格预占和快速拦截。
+- MySQL 负责订单持久化和业务库存最终扣减。
+- 订单处理失败时，通过补偿事件释放 Redis 预占。
+- 定时对账检查 Redis 库存、数据库库存和有效订单数量。
+- 对账发现差异时先告警，再根据业务状态执行可审计的修复。
+Redis Stream 继续作为秒杀消息队列，不急于引入第二套消息中间件。docAI 则继续使用现有 RabbitMQ。
+4.4 hm-dianping Python Agent 客服
+目标结构：
+hm-dianping/
+│
+├── Java Backend
+│   ├── 用户认证
+│   ├── 商铺与优惠券
+│   ├── 秒杀与库存
+│   ├── 订单
+│   └── Agent API Adapter
+│
+└── agent-service/
+    ├── app/
+    │   ├── api/
+    │   ├── core/
+    │   │   ├── runtime/
+    │   │   ├── planner/
+    │   │   ├── workflow/
+    │   │   └── memory/
+    │   ├── tools/
+    │   │   ├── shop/
+    │   │   ├── voucher/
+    │   │   ├── seckill/
+    │   │   ├── order/
+    │   │   └── customer/
+    │   ├── security/
+    │   ├── observability/
+    │   └── schemas/
+    ├── tests/
+    ├── pyproject.toml
+    └── Dockerfile
+
+
+建议提供以下工具：
+工具	能力	权限
+shop.search	商铺搜索	只读
+shop.detail	商铺详情	只读
+voucher.list	优惠券列表	只读
+voucher.detail	优惠券详情	只读
+voucher.eligibility	优惠券适用条件	只读
+seckill.status	秒杀活动状态	只读
+seckill.stock	查询当前库存快照	只读
+order.list	查询个人订单	只读
+order.detail	查询订单详情	只读
+order.explain	解释订单状态	只读
+customer.policy.search	搜索客服政策	只读
+customer.feedback.create	提交客服反馈	受控写入
+
+后续可以增加 order.create，但必须由 Java 订单服务执行，且需要用户明确确认、幂等键和业务权限校验。
+
+Agent 不直接操作 Redis 库存，也不直接操作 MySQL 订单表。
+五、docAI 目标架构与 Agent 重构设计
+5.1 重构后的模块结构
+建议在现有 Java 微服务体系上增加 Python agent-service，知识库能力作为其内部独立模块，先不额外拆出一个微服务。
+docAI/
+│
+├── common/                    Java 公共模块
+├── gateway-service/           Java 网关
+├── user-service/              Java 用户服务
+├── file-service/              Java 文件服务
+├── document-service/          Java 文档服务
+├── ai-service/                Java 普通AI业务服务
+│
+├── agent-service/              Python Agent服务
+│   ├── app/
+│   │   ├── api/
+│   │   │   └── v1/
+│   │   ├── core/
+│   │   │   ├── runtime/
+│   │   │   ├── planner/
+│   │   │   ├── workflow/
+│   │   │   └── memory/
+│   │   ├── registry/
+│   │   ├── tools/
+│   │   │   ├── document/
+│   │   │   ├── knowledge/
+│   │   │   ├── file/
+│   │   │   ├── text/
+│   │   │   └── task/
+│   │   ├── knowledge/
+│   │   │   ├── ingestion/
+│   │   │   ├── parsing/
+│   │   │   ├── chunking/
+│   │   │   ├── embedding/
+│   │   │   ├── retrieval/
+│   │   │   └── reranking/
+│   │   ├── security/
+│   │   ├── persistence/
+│   │   ├── integrations/
+│   │   └── observability/
+│   ├── tests/
+│   ├── pyproject.toml
+│   └── Dockerfile
+│
+├── vue-test-app/
+│
+├── docker-compose-infra.yml
+├── docker-compose-services.yml
+└── docs/
+
+
+这里需要特别明确 Java ai-service 的未来职责：
+现有功能	重构后的归属
+Agent 任务规划	Python agent-service
+Agent 工具调用	Python agent-service
+Agent 反思与重规划	Python agent-service
+Agent 工作流	Python agent-service
+Agent 审批	Python agent-service
+知识库索引	Python agent-service
+RAG 检索与重排序	Python agent-service
+文档管理	Java document-service
+文件上传、下载、删除	Java file-service
+用户及权限	Java user-service / common
+普通文本摘要、分析、关键词提取	暂时保留 Java ai-service
+AI 模型管理	统一模型配置规范，分别由 Java/Python 适配
+
+目前的 Agent 执行器实际上是自研 Java 编排代码，Spring AI 相关依赖也存在于 POM 中。因此迁移时应同时做依赖扫描，不能只删除几个类就认为迁移完成。
+
+最终要求是：Java 不再承担 Agent 的规划、工具调度、工作流执行、审批和知识库 Agent 编排。
+5.2 Python 技术选型
+Python Agent 技术栈
+建议采用
+
+技术	选择	作用
+Python	3.12+	运行环境
+FastAPI	Web 框架	Agent API
+LangGraph	Agent 编排框架	状态图、任务执行、审批中断
+Pydantic	数据校验	工具参数及结果 Schema
+HTTPX	HTTP 客户端	调用 Java 微服务
+Redis	状态与缓存	任务状态、锁、短期上下文
+RabbitMQ	消息队列	异步任务、知识索引
+Qdrant	向量数据库	文档向量检索
+OpenTelemetry	可观测性	链路追踪
+Pytest	测试框架	单元及集成测试
+
+
+选择 LangGraph 的原因：
+
+它适合构建具有明确状态转换的 Agent 工作流，能够处理多步骤任务、工具执行、检查点、用户确认和失败恢复。
+
+不建议仅仅使用一个简单的 ReAct Agent（推理与行动智能体）来承担所有业务。
+
+docAI 当前已经有比较复杂的执行流程，因此新架构仍然需要支持：
+- 多步骤任务规划。
+- 工具之间的依赖关系。
+- 工具执行结果传递。
+- 失败重试。
+- 任务重新规划。
+- 用户补充信息。
+- 危险操作审批。
+- 任务暂停与恢复。
+- 执行历史与审计。
+5.3 Agent Runtime 设计
+我建议使用一个统一的 Agent Runtime（智能体运行时），但内部采用不同的工作流。
+#chatgpt-mermaid-_r_akp_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_akp_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_akp_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_akp_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_akp_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_akp_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_akp_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_akp_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_akp_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_akp_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_akp_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_akp_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;font-size:16px;}#chatgpt-mermaid-_r_akp_ p{margin:0;}#chatgpt-mermaid-_r_akp_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_akp_ .label text,#chatgpt-mermaid-_r_akp_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ .node rect,#chatgpt-mermaid-_r_akp_ .node circle,#chatgpt-mermaid-_r_akp_ .node ellipse,#chatgpt-mermaid-_r_akp_ .node polygon,#chatgpt-mermaid-_r_akp_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .rough-node .label text,#chatgpt-mermaid-_r_akp_ .node .label text,#chatgpt-mermaid-_r_akp_ .image-shape .label,#chatgpt-mermaid-_r_akp_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_akp_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .rough-node .label,#chatgpt-mermaid-_r_akp_ .node .label,#chatgpt-mermaid-_r_akp_ .image-shape .label,#chatgpt-mermaid-_r_akp_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_akp_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_akp_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_akp_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-_r_akp_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-_r_akp_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_akp_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-_r_akp_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_akp_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-_r_akp_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_akp_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_akp_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_akp_ .icon-shape,#chatgpt-mermaid-_r_akp_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_akp_ .icon-shape p,#chatgpt-mermaid-_r_akp_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-_r_akp_ .icon-shape .label rect,#chatgpt-mermaid-_r_akp_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_akp_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_akp_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_akp_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_akp_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_akp_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_akp_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_akp_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_akp_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_akp_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_akp_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_akp_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_akp_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_akp_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_akp_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_akp_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_akp_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_akp_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_akp_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_akp_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_akp_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_akp_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_akp_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_akp_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_akp_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .node rect,#chatgpt-mermaid-_r_akp_ .node circle,#chatgpt-mermaid-_r_akp_ .node ellipse,#chatgpt-mermaid-_r_akp_ .node polygon,#chatgpt-mermaid-_r_akp_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_akp_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_akp_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2px,2px;}#chatgpt-mermaid-_r_akp_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_akp_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_akp_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;}用户任务身份认证与权限检查意图识别Planner 任务规划Workflow Engine 工作流引擎Tool Registry 工具注册中心Tool Executor 工具执行器需要用户审批?等待用户确认终止或调整任务结果校验任务完成?生成最终回复保存任务状态与执行记录是批准拒绝否否是
+
+
+
+
+
+其中每个模块的职责必须独立：
+模块	职责
+Agent Runtime	管理整个 Agent 生命周期
+Planner	识别意图、规划任务
+Workflow Engine	管理任务节点和依赖
+Tool Registry	注册、发现和管理工具
+Tool Executor	参数验证、权限检查和实际执行
+Approval Service	管理危险操作确认
+Memory Manager	管理会话和上下文
+Task Manager	管理任务状态、恢复和取消
+Trace Manager	记录每次 Agent 执行链路
+
+初期不做复杂的 Multi-Agent（多智能体）协作系统。
+
+单 Agent + 多工具 + 工作流编排已经足够支撑当前两个项目的需求。等出现明确的专业分工需求，再增加独立 Agent。
+5.4 工具注册与插件机制
+这是 docAI 重构中非常重要的一部分。
+
+我不建议继续采用当前的：
+AgentToolRegistry
+       |
+       v
+switch(toolName)
+       |
+       v
+executeTool()
+
+
+而是设计统一的 Tool Contract（工具契约）。
+
+每个工具必须提供：
+字段	含义
+name	工具名称
+version	工具版本
+description	工具描述
+input_schema	输入参数结构
+output_schema	输出数据结构
+required_scopes	所需权限
+risk_level	风险等级
+timeout	执行超时
+retry_policy	重试策略
+idempotent	是否幂等
+requires_confirmation	是否需要确认
+enabled	是否启用
+
+例如：
+class ToolDefinition:    name: str    version: str    description: str    input_schema: dict    output_schema: dict    required_scopes: list[str]    risk_level: str    timeout: int    idempotent: bool    requires_confirmation: bool
+
+
+
+工具执行通过统一接口：
+class BaseTool:    async def execute(        self,        context,        arguments    ):        raise NotImplementedError
+
+
+
+这里的 context 包含经过服务端认证的用户身份、权限、租户、任务和追踪信息。
+
+工具注册机制分三层：
+1. Built-in Tools：Python 内置业务工具。
+2. HTTP Plugin：通过 HTTP 调用外部服务。
+3. MCP Adapter：适配遵循 MCP 协议的外部工具。
+未来如果需要，可以引入动态插件发现和插件版本管理。
+
+但初期只实现内置工具和 HTTP 工具适配器，MCP 作为扩展接口，不急于建设完整插件市场。
+
+特别强调：不能允许用户上传任意 Python 文件，然后直接在 Agent 主进程中执行。插件必须经过可信注册、权限审核和隔离执行。
+5.5 docAI Agent 工具清单
+建议把当前 18 个工具重新整理成领域化工具集合。
+工具组	工具	功能
+document	document.search	搜索文档
+document	document.get	获取文档详情
+document	document.metadata	查询元数据
+document	document.content.read	读取文档内容
+document	document.version.list	查询历史版本
+knowledge	knowledge.search	向量检索
+knowledge	knowledge.query	知识库问答
+knowledge	knowledge.index	创建索引任务
+knowledge	knowledge.index.status	查询索引状态
+text	text.summarize	文本摘要
+text	text.analyze	文本分析
+text	text.keywords	关键词提取
+text	text.correct	文本纠错
+file	file.download_url	获取下载链接
+file	file.delete	删除文件
+file	file.restore	恢复文件
+file	file.version.switch	切换文件版本
+document	document.write_patch	生成文档修改补丁
+task	task.create	创建异步任务
+task	task.status	查询任务状态
+
+权限分为三类：
+- READ：查询和检索。
+- WRITE：创建、更新等写入操作。
+- DESTRUCTIVE：删除、恢复、版本切换等高风险操作。
+危险操作必须执行：
+Agent 发起操作
+      |
+      v
+工具参数校验
+      |
+      v
+生成审批挑战
+      |
+      v
+用户确认
+      |
+      v
+服务端验证一次性审批令牌
+      |
+      v
+Java 服务二次验证资源权限
+      |
+      v
+执行操作
+      |
+      v
+记录审计日志
+
+
+这里要特别保留原来 document-write 的设计思想：Agent 可以生成前端文档编辑补丁，但不应该绕过 Java 文档服务直接写入 MinIO。
+5.6 docAI 知识库与 RAG 重构
+建议采用：
+文档索引链路
+Java document-service
+
+文档元数据及原始内容管理
+
+
+RabbitMQ
+
+文档创建、更新、删除事件
+
+
+Python Knowledge Pipeline
+
+解析、切分、标签、Embedding、索引
+
+
+Qdrant
+
+向量检索、元数据过滤、混合检索
+
+
+Qdrant 替代当前的 Redis 向量持久化 + JVM 内存 HNSW 方案。
+
+具体设计：
+- 文档分段：固定长度、章节、语义、混合策略。
+- Embedding：DashScope、OpenAI 兼容模型。
+- 向量检索：Dense Vector（稠密向量）。
+- 关键词检索：Sparse Vector（稀疏向量）。
+- 混合检索：Hybrid Search（混合检索）。
+- 重排序：Reranker（重排序模型）。
+- 元数据过滤：用户、知识库、文档版本、权限范围。
+- 内容去重：基于文档 ID 和 Content Hash。
+- 索引任务：异步、可重试、可恢复。
+数据隔离尤其重要。
+
+不能因为 Agent 可以查询 Qdrant，就认为它有权访问其中所有文档。
+
+每次查询必须根据当前用户和知识库权限过滤，返回结果前还应通过 Java 文档服务再次校验文档访问权限。
+
+原 Redis 知识库不会直接删除。先从 Java 文档服务的权威内容源重新建立 Qdrant 索引，验证检索结果后再切换。
+5.7 docAI Java 与 Python 的职责边界
+业务	Java	Python
+用户认证	负责	验证身份上下文
+用户权限	负责	根据授权结果执行策略
+文档 CRUD	负责	工具调用
+文件存储	负责	工具调用
+文档版本	负责	工具调用
+Agent 规划	不负责	负责
+工作流	不负责	负责
+工具调度	不负责	负责
+RAG 索引	提供文档数据及事件	负责
+RAG 检索	权限校验	负责
+Agent 状态	提供业务身份	负责
+
+这样可以避免两个服务同时维护同一份业务数据。
+六、Java 与 Python 服务之间的接口设计
+这是两个项目都必须遵守的原则：Python Agent 负责决策和编排，Java 后端负责业务执行和数据真实性。
+6.1 通信架构
+#chatgpt-mermaid-_r_alm_{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;font-size:16px;fill:rgb(13, 13, 13);}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#chatgpt-mermaid-_r_alm_ .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_alm_ .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#chatgpt-mermaid-_r_alm_ .error-icon{fill:rgb(243, 243, 243);}#chatgpt-mermaid-_r_alm_ .error-text{fill:rgb(13, 13, 13);stroke:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ .edge-thickness-normal{stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .edge-thickness-thick{stroke-width:3.5px;}#chatgpt-mermaid-_r_alm_ .edge-pattern-solid{stroke-dasharray:0;}#chatgpt-mermaid-_r_alm_ .edge-thickness-invisible{stroke-width:0;fill:none;}#chatgpt-mermaid-_r_alm_ .edge-pattern-dashed{stroke-dasharray:3;}#chatgpt-mermaid-_r_alm_ .edge-pattern-dotted{stroke-dasharray:2;}#chatgpt-mermaid-_r_alm_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_alm_ .marker.cross{stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_alm_ svg{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;font-size:16px;}#chatgpt-mermaid-_r_alm_ p{margin:0;}#chatgpt-mermaid-_r_alm_ .label{font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ .cluster-label text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ .cluster-label span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ .cluster-label span p{background-color:transparent;}#chatgpt-mermaid-_r_alm_ .label text,#chatgpt-mermaid-_r_alm_ span{fill:rgb(13, 13, 13);color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ .node rect,#chatgpt-mermaid-_r_alm_ .node circle,#chatgpt-mermaid-_r_alm_ .node ellipse,#chatgpt-mermaid-_r_alm_ .node polygon,#chatgpt-mermaid-_r_alm_ .node path{fill:rgb(222, 234, 251);stroke:rgb(83, 154, 248);stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .rough-node .label text,#chatgpt-mermaid-_r_alm_ .node .label text,#chatgpt-mermaid-_r_alm_ .image-shape .label,#chatgpt-mermaid-_r_alm_ .icon-shape .label{text-anchor:middle;}#chatgpt-mermaid-_r_alm_ .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .rough-node .label,#chatgpt-mermaid-_r_alm_ .node .label,#chatgpt-mermaid-_r_alm_ .image-shape .label,#chatgpt-mermaid-_r_alm_ .icon-shape .label{text-align:center;}#chatgpt-mermaid-_r_alm_ .node.clickable{cursor:pointer;}#chatgpt-mermaid-_r_alm_ .root .anchor path{fill:rgb(143, 143, 143)!important;stroke-width:0;stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_alm_ .arrowheadPath{fill:rgb(143, 143, 143);}#chatgpt-mermaid-_r_alm_ .edgePath .path{stroke:rgb(143, 143, 143);stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .flowchart-link{stroke:rgb(143, 143, 143);fill:none;}#chatgpt-mermaid-_r_alm_ .edgeLabel{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_alm_ .edgeLabel p{background-color:rgb(252, 252, 252);}#chatgpt-mermaid-_r_alm_ .edgeLabel rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_alm_ .labelBkg{background-color:rgba(252, 252, 252, 0.5);}#chatgpt-mermaid-_r_alm_ .cluster rect{fill:rgb(243, 243, 243);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .cluster text{fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ .cluster span{color:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;font-size:12px;background:rgb(243, 243, 243);border:1px solid rgba(0, 0, 0, 0.1);border-radius:2px;pointer-events:none;z-index:100;}#chatgpt-mermaid-_r_alm_ .flowchartTitleText{text-anchor:middle;font-size:18px;fill:rgb(13, 13, 13);}#chatgpt-mermaid-_r_alm_ rect.text{fill:none;stroke-width:0;}#chatgpt-mermaid-_r_alm_ .icon-shape,#chatgpt-mermaid-_r_alm_ .image-shape{background-color:rgb(252, 252, 252);text-align:center;}#chatgpt-mermaid-_r_alm_ .icon-shape p,#chatgpt-mermaid-_r_alm_ .image-shape p{background-color:rgb(252, 252, 252);padding:2px;}#chatgpt-mermaid-_r_alm_ .icon-shape .label rect,#chatgpt-mermaid-_r_alm_ .image-shape .label rect{opacity:0.5;background-color:rgb(252, 252, 252);fill:rgb(252, 252, 252);}#chatgpt-mermaid-_r_alm_ .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#chatgpt-mermaid-_r_alm_ .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#chatgpt-mermaid-_r_alm_ .node .neo-node{stroke:rgb(83, 154, 248);}#chatgpt-mermaid-_r_alm_ [data-look="neo"].node rect,#chatgpt-mermaid-_r_alm_ [data-look="neo"].cluster rect,#chatgpt-mermaid-_r_alm_ [data-look="neo"].node polygon{stroke:url(#chatgpt-mermaid-_r_alm_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_alm_ [data-look="neo"].swimlane.cluster rect{filter:none;}#chatgpt-mermaid-_r_alm_ [data-look="neo"].node path{stroke:url(#chatgpt-mermaid-_r_alm_-gradient);stroke-width:1px;}#chatgpt-mermaid-_r_alm_ [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_alm_ [data-look="neo"].node .neo-line path{stroke:rgb(83, 154, 248);filter:none;}#chatgpt-mermaid-_r_alm_ [data-look="neo"].node circle{stroke:url(#chatgpt-mermaid-_r_alm_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_alm_ [data-look="neo"].node circle .state-start{fill:#000000;}#chatgpt-mermaid-_r_alm_ [data-look="neo"].icon-shape .icon{fill:url(#chatgpt-mermaid-_r_alm_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_alm_ [data-look="neo"].icon-shape .icon-neo path{stroke:url(#chatgpt-mermaid-_r_alm_-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#chatgpt-mermaid-_r_alm_ .node text{font-size:14px;font-weight:600;letter-spacing:normal;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_alm_ .edgeLabels text{font-size:13px;font-weight:600;letter-spacing:-0.08px;fill:rgb(0, 79, 153);}#chatgpt-mermaid-_r_alm_ .node tspan[font-weight="normal"],#chatgpt-mermaid-_r_alm_ .edgeLabels tspan[font-weight="normal"]{font-weight:600;}#chatgpt-mermaid-_r_alm_ .edgeLabel .label rect{opacity:1;rx:13px;ry:13px;fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .node rect,#chatgpt-mermaid-_r_alm_ .node circle,#chatgpt-mermaid-_r_alm_ .node ellipse,#chatgpt-mermaid-_r_alm_ .node polygon,#chatgpt-mermaid-_r_alm_ .node path{fill:rgb(229, 243, 255);stroke:rgba(0, 0, 0, 0.1);stroke-width:1px;}#chatgpt-mermaid-_r_alm_ .node rect{rx:16px;ry:16px;}#chatgpt-mermaid-_r_alm_ .mermaid-decision .label-container{fill:rgb(245, 250, 255);stroke:rgb(206, 219, 229);stroke-dasharray:2px,2px;}#chatgpt-mermaid-_r_alm_ .edgePaths .flowchart-link{stroke:rgb(143, 143, 143);stroke-width:1px;stroke-linecap:round;stroke-linejoin:round;}#chatgpt-mermaid-_r_alm_ .marker{fill:rgb(143, 143, 143);stroke:rgb(143, 143, 143);}#chatgpt-mermaid-_r_alm_ :root{--mermaid-font-family:-apple-system-body,ui-sans-serif,-apple-system,system-ui,Segoe UI,Helvetica,Apple Color Emoji,Arial,sans-serif,Segoe UI Emoji,Segoe UI Symbol;}Web / AppJava Gateway / ControllerJava AuthenticationPython Agent ServiceTool RegistryPermission PolicyTool ExecutorJava Internal APIMySQLRedisMinIOLLM ProviderAgent Trace / Audit
+
+
+
+
+
+docAI 另外增加知识索引链路：
+document-service
+      |
+      | 文档变更事件
+      v
+RabbitMQ
+      |
+      v
+Python Knowledge Worker
+      |
+      +---- 文档解析
+      +---- 文本切分
+      +---- Embedding
+      +---- 向量索引
+      |
+      v
+Qdrant
+
+
+6.2 接口协议
+统一使用 HTTP REST + JSON。
+
+长时间运行的 Agent 任务采用异步任务模式，执行进度支持 SSE（服务器发送事件）。
+
+建议接口：
+接口	方法	作用
+/api/v1/agent/runs	POST	创建 Agent 任务
+/api/v1/agent/runs/{id}	GET	查询任务状态
+/api/v1/agent/runs/{id}/events	GET	获取执行事件
+/api/v1/agent/runs/{id}/resume	POST	恢复任务或提交审批
+/api/v1/agent/runs/{id}/cancel	POST	取消任务
+/api/v1/agent/tools	GET	获取可用工具
+/api/v1/agent/conversations	POST	创建对话
+/api/v1/knowledge/query	POST	知识库查询
+
+创建任务示例：
+{
+  "task": "查询我的文档并总结最近的项目进展",
+  "conversationId": "conv-001",
+  "knowledgeBaseId": "kb-001",
+  "context": {}
+}
+
+
+返回：
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "runId": "run-001",
+    "traceId": "trace-001",
+    "status": "queued",
+    "eventsUrl": "/api/v1/agent/runs/run-001/events"
+  }
+}
+
+
+注意：请求体不接受可信的 userId。用户身份必须来自已验证的令牌。
+
+对于 docAI，保留原来的 /api/ai/agent/**、/api/ai/async/agent/execute 等兼容入口，由 Gateway 或 Java 适配层转发到 Python 服务。这样可以避免一次性破坏 Vue 前端。
+6.3 鉴权机制
+两个项目目前的认证方式不同，因此不应该强行共用同一种用户登录实现。
+
+hm-dianping：
+
+当前使用 Redis 保存用户登录 Token，不是 JWT。
+
+建议：
+1. Java 后端先验证现有 Redis 登录 Token。
+2. 从 UserHolder 获取真实用户身份。
+3. Java 签发短时效的 Agent 内部 JWT。
+4. Python Agent 使用公钥验证 JWT。
+5. Python 调用 Java 内部业务接口时，使用服务身份令牌和用户委托身份。
+6. Java 内部接口再次校验用户权限。
+docAI：
+
+当前使用 JWT，但签名密钥硬编码。
+
+建议改为：
+- RS256 非对称签名。
+- Gateway 和 Java 服务使用公钥验证。
+- Python Agent 也使用公钥验证。
+- 服务之间使用短期 Service Token（服务令牌）。
+- 令牌包含 iss、aud、sub、act、scope、exp、jti 等声明。
+- 内部接口根据实际业务资源执行二次授权。
+两个项目都禁止直接信任客户端提交的用户 ID，也禁止把身份 Token 放进 LLM 提示词或工具参数。
+6.4 服务注册与发现
+项目	注册发现方案
+hm-dianping	内部 Docker DNS + 配置化服务地址；后续部署到 Kubernetes 时使用 Service DNS
+docAI	Python Agent 注册到现有 Nacos，Gateway 使用服务发现路由
+
+docAI 本地 Docker Compose 可以先通过服务名访问 Python 服务，生产环境再启用 Nacos 注册发现。
+6.5 超时、重试与降级
+建议基线：
+场景	策略
+Agent HTTP 连接超时	1～2 秒
+普通工具调用	2～5 秒
+模型请求	30～60 秒，按模型调整
+Agent 总任务时间	由任务类型和预算控制
+只读接口重试	最多 2 次，指数退避
+写接口重试	必须具备幂等键，不允许盲目重试
+服务连续失败	熔断
+Agent 不可用	Java 业务接口正常运行，提供普通 FAQ 或非 AI 降级
+
+docAI 的 RabbitMQ 用于长任务和索引任务；hm-dianping 保留 Redis Streams 用于秒杀订单链路。
+
+七、Java 后端工程化完善方案
+这部分主要参考 RuoYi 和 Yudao，但只提取对现有项目有价值的能力。
+7.1 Java 代码分层
+建议两个项目采用相近的代码组织规范。
+module/
+├── controller/          HTTP 接口层
+├── application/         应用服务层
+│   ├── service/
+│   └── command/
+├── domain/              领域模型
+│   ├── model/
+│   ├── service/
+│   └── repository/
+├── infrastructure/     基础设施
+│   ├── persistence/
+│   ├── redis/
+│   ├── mq/
+│   └── client/
+└── interfaces/          DTO、VO、转换器
+
+
+不要求所有简单 CRUD 都建立完整 DDD（领域驱动设计）体系。
+
+复杂业务，例如秒杀订单、文档版本、权限审批，才需要更明确的领域边界。
+7.2 需要完善的公共能力
+能力	改造要求
+统一响应	统一 Result 和错误码
+异常处理	全局异常处理、业务异常、参数异常
+参数校验	Jakarta Validation
+权限控制	RBAC + 数据权限 + 资源级授权
+日志	结构化日志、TraceId、操作审计
+配置	环境隔离、外部配置、敏感信息管理
+接口文档	OpenAPI / Swagger
+服务调用	超时、熔断、有限重试
+数据访问	事务边界、索引、慢 SQL 监控
+异步任务	状态机、幂等、重试、死信
+可观测性	Prometheus、Grafana、OpenTelemetry
+
+7.3 RuoYi、Yudao、Dify 的具体借鉴方式
+参考项目	参考什么	如何适配	不采用什么
+Dify	Agent 工作流、工具体系、模型适配、RAG	自建精简 Python Agent Runtime	完整 SaaS 平台、应用市场
+Dify Plugins	工具插件、模型插件、Agent 策略插件	Tool Provider、HTTP Adapter、MCP Adapter	完整插件市场和插件分发平台
+RuoYi	用户、角色、菜单、数据权限、审计、异常、字典、系统配置	直接增强 common 和业务权限体系	完整后台管理系统、无需求的部门组织体系
+Yudao Cloud	微服务治理、网关、Nacos、Sentinel、MQ、服务权限	完善现有 docAI 微服务治理	全量 SaaS 多租户、无必要的分布式事务体系
+
+特别说明：
+
+Dify 的插件系统值得借鉴的是工具的标准化和隔离，不是必须把整个 Dify 搬进来。
+
+RuoYi 值得借鉴的是成熟的后台工程能力，不是必须把两个项目都改造成一个管理后台。
+
+Yudao 值得借鉴的是微服务治理与公共基础设施，而不是所有服务都引入 Seata。
+
+对于本项目的数据库与 Redis、MinIO、RabbitMQ 之间的一致性问题，优先采用 Outbox + Saga（事务发件箱 + 最终一致性补偿），而不是为了追求架构完整而强制使用分布式事务。
+
+八、技术版本升级策略
+目前两个项目版本差异比较明显：
+项目	当前	建议目标
+hm-dianping	Java 8 / Boot 2.3	Java 21 / Boot 4.0.x
+docAI	Java 17 / Boot 3.2	Java 21 / Boot 4.0.x
+docAI Spring Cloud	2023.0.3	2025.1.x
+docAI Spring Cloud Alibaba	2023.0.1.0	2025.1.0.0
+
+截至 2026 年 11 月，Spring Boot 4.2.0 和 Spring Cloud 2026.0.0 已经正式发布【turn434221search1】【turn434221search0】。
+
+但 Spring Cloud Alibaba 对 Boot 4.2 / Cloud 2026 的适配仍有待确认，因此不建议为了追新而直接采用这组组合【turn434221search3】。
+
+更稳妥的统一目标是 Java 21 + Spring Boot 4.0.x；docAI 对应 Spring Cloud 2025.1.x 和 Spring Cloud Alibaba 2025.1.0.0。该 Alibaba 版本已经明确支持 Spring Boot 4.x 和 Spring Cloud 2025.1.x：官方发布说明。
+
+版本升级之前仍然要验证 MyBatis-Plus、Redisson、Nacos、Sentinel 等依赖的实际兼容性，不会直接修改版本号就算完成升级。
+
+九、分阶段实施计划
+我建议分成八个阶段，每个阶段独立提交、独立验证。
+重构实施路线图
+1. 阶段 0：建立重构基线
+   基础阶段
+   - 创建独立重构分支。
+   - 记录原始版本及数据库结构。
+   - 完成两个 Java 项目的基线构建。
+   - 检查 Redis、RabbitMQ、MinIO、Nacos 环境。
+   - 建立 GitHub Actions CI（持续集成）。
+   - 补齐核心业务回归测试。
+   验收：新分支能够构建，原有业务有明确的回归基线。
+2. 阶段 1：安全与公共工程能力
+   最高优先级
+   - 修复 docAI JWT 密钥问题。
+   - 修复 hm-dianping /voucher/** 认证缺失。
+   - 修复 docAI Gateway 和微服务权限配置。
+   - 完善内部服务鉴权。
+   - 统一异常、日志、配置、参数校验。
+   - 完善 Java 版本升级基础。
+   验收：未经授权不能调用受保护接口，原有合法业务调用正常。
+3. 阶段 2：hm-dianping 缓存重构
+   - 引入 Caffeine。
+   - 建立 L1 + L2 多级缓存。
+   - 修复互斥锁释放。
+   - 增加缓存一致性机制。
+   - 增加缓存监控与预热。
+   - 补充缓存异常测试。
+   验收：穿透、击穿、雪崩和缓存更新场景均通过测试。
+4. 阶段 3：hm-dianping 秒杀与订单重构
+   - 补齐 Lua 脚本。
+   - 完善 Redis Stream Consumer Group。
+   - 实现订单事务。
+   - 增加数据库唯一约束。
+   - 增加幂等机制。
+   - 增加重试、DLQ（死信队列）和库存补偿。
+   - 增加库存对账任务。
+   验收：高并发下不超卖、不重复创建订单，异常消息能够恢复。
+5. 阶段 4：hm-dianping Python Agent 客服
+   - 搭建 FastAPI 服务。
+   - 实现 LangGraph 工作流。
+   - 建立工具注册中心。
+   - 开发商铺、优惠券、秒杀、订单工具。
+   - 接通 Java 内部 API。
+   - 增加鉴权、审批、日志和测试。
+   验收：Agent 能够查询真实业务数据，不能绕过 Java 业务规则。
+6. 阶段 5：docAI 微服务治理完善
+   - 修复 Gateway 和各服务安全问题。
+   - 完善 Nacos 注册发现。
+   - 增加 Sentinel 限流及熔断。
+   - 完善 Feign 配置和内部身份传递。
+   - 处理文档、文件、MinIO 的一致性。
+   - 完善异步任务状态与审计。
+   验收：Java 微服务可独立鉴权、稳定调用和监控。
+7. 阶段 6：docAI Python Agent 全量迁移
+   - 新建 Python Agent Service。
+   - 迁移 Planner、Workflow、Tool Registry。
+   - 迁移任务管理和审批机制。
+   - 迁移会话管理及工具执行。
+   - 迁移知识库索引和检索接口。
+   - 保持旧 API 兼容。
+   - 改造 Vue Agent 工作台。
+   验收：原有 Agent 功能在 Python 服务中完成，Java 不再承担 Agent 编排。
+8. 阶段 7：RAG、部署与最终交付
+   - 引入 Qdrant。
+   - 完成知识库重建索引。
+   - 验证检索质量和权限隔离。
+   - 删除旧 Java Agent 执行体系。
+   - 清理不再使用的 Spring AI 依赖。
+   - 完善 Docker Compose。
+   - 补齐架构文档、接口文档和运维手册。
+   验收：两个项目能够独立部署、测试、回滚和运行。
+
+9.1 测试要求
+我不会只用编译通过作为交付标准。
+项目	必须补充的测试
+hm 缓存	并发缓存重建、锁误释放、缓存一致性、异常降级
+hm 秒杀	Lua 原子性、库存边界、重复下单、消息重复消费
+hm 订单	事务回滚、消息恢复、库存补偿、对账
+hm Agent	工具权限、订单查询、秒杀咨询、确认机制
+docAI Agent	工作流、工具调用、任务恢复、审批重放攻击
+docAI RAG	文档切分、Embedding 维度、混合检索、权限过滤
+docAI Java	JWT、资源权限、跨服务调用、异常处理
+Vue	API 兼容、任务状态、审批交互、错误展示
+
+秒杀测试至少要验证：
+- 1000 个并发请求下库存不超卖。
+- 单用户重复请求不能产生重复有效订单。
+- 重复消费同一条消息不会重复扣库存。
+- 消费者中途退出后 Pending List 可以恢复。
+- 数据库提交成功但 ACK 失败时不会重复创建订单。
+- 补偿任务重复执行也不会重复增加库存。
+具体性能指标需要在实际部署环境中压测确定，不预先虚构吞吐量。
+9.2 回滚机制
+整个改造过程遵循：
+1. 不直接修改 main。
+2. 每个阶段单独提交。
+3. 数据库只做向前兼容的增量迁移。
+4. Redis Key 和消息字段保留版本标识。
+5. Python Agent 通过配置切换。
+6. 新旧 RAG 索引并行验证后再切换。
+7. 秒杀消费者切换时避免新旧消费者重复处理不同业务版本。
+8. 保留原始代码对应的 Git 提交，出现问题可以回退。
+
+十、风险与兼容性说明
+风险	可能影响	解决办法
+Java 8 升级 Java 21	javax/jakarta、依赖兼容	分阶段升级，先解决基础依赖
+Boot 版本升级	自动配置和 API 变化	独立提交、全量构建
+Redis Key 变更	旧缓存失效或消息丢失	版本化 Key、兼容消费
+秒杀消息迁移	重复订单、库存差异	幂等消费、对账
+Qdrant 引入	存量知识库迁移	重新索引、双读对比
+Python 服务异常	Agent 不可用	熔断、重试、普通业务降级
+LLM 幻觉	错误业务回复	事实必须来自 Java 工具
+Prompt Injection（提示词注入）	恶意指令影响工具执行	权限隔离、输入过滤、工具白名单
+密钥轮换	现有登录态失效	安排统一重新登录
+多实例部署	任务状态不一致	Redis 持久状态和任务检查点
+
+
+十一、最终交付物
+重构完成后，仓库应当形成以下交付结构：
+learning/
+│
+├── hm-dianping/
+│   ├── Java Backend
+│   ├── agent-service/
+│   ├── tests/
+│   └── Dockerfile
+│
+├── docAI/
+│   ├── common/
+│   ├── gateway-service/
+│   ├── user-service/
+│   ├── file-service/
+│   ├── document-service/
+│   ├── ai-service/
+│   ├── agent-service/
+│   ├── vue-test-app/
+│   └── docker-compose/
+│
+├── python-agent-core/
+│
+├── docs/
+│   ├── architecture/
+│   │   ├── overview.md
+│   │   ├── hm-dianping.md
+│   │   └── docAI.md
+│   ├── agent/
+│   │   ├── architecture.md
+│   │   ├── tool-catalog.md
+│   │   ├── workflow-guide.md
+│   │   └── security.md
+│   ├── api/
+│   │   ├── agent-api.yaml
+│   │   └── internal-api.yaml
+│   ├── deployment/
+│   │   ├── local-development.md
+│   │   └── production.md
+│   ├── testing/
+│   │   └── test-report.md
+│   └── runbooks/
+│       ├── seckill-recovery.md
+│       └── agent-recovery.md
+│
+└── .github/
+    └── workflows/
+
+
+这里的 python-agent-core 是建议新增的公共 Python 包，负责共享的工具协议、模型适配接口、执行上下文和可观测性规范。
+
+hm-dianping 与 docAI 仍然拥有各自独立的 Agent 服务、业务工具和部署配置，不共享业务数据库，也不相互依赖。
+
+最终交付包括：
+- 两个项目的完整重构代码。
+- 两套 Python Agent 服务。
+- 共享 Agent Core。
+- Java 与 Python 接口规范。
+- Agent 工具清单和权限说明。
+- 工作流及 RAG 架构说明。
+- Docker 部署与运行文档。
+- 数据库迁移脚本。
+- 自动化测试和验证报告。
+- 秒杀异常恢复、库存对账和 Agent 故障恢复手册。
+

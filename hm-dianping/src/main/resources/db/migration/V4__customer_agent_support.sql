@@ -1,0 +1,3 @@
+-- RuoYi SysNotice published content; yudao request/actor persistence adapted to customer feedback.
+CREATE TABLE tb_customer_policy(id BIGINT PRIMARY KEY AUTO_INCREMENT,title VARCHAR(200) NOT NULL,content TEXT NOT NULL,status TINYINT NOT NULL DEFAULT 0,create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE tb_customer_feedback(id BIGINT PRIMARY KEY AUTO_INCREMENT,user_id BIGINT NOT NULL,content VARCHAR(2000) NOT NULL,idempotency_key VARCHAR(100) NOT NULL,status VARCHAR(20) NOT NULL DEFAULT 'submitted',create_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,UNIQUE KEY uk_feedback_request(user_id,idempotency_key)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

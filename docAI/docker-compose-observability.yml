@@ -1,0 +1,35 @@
+# Nacos docker standalone-derby.yaml monitoring services; official collector/Prometheus/Grafana configs.
+services:
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    restart: unless-stopped
+    command: [--config=/etc/otelcol-contrib/config.yaml]
+    volumes: [./deploy/observability/otel-collector.yml:/etc/otelcol-contrib/config.yaml:ro]
+    networks: [business-network]
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - observability-prometheus:/prometheus
+    ports: ["127.0.0.1:19090:9090"]
+    networks: [business-network]
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Provide a private Grafana password}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ./deploy/observability/grafana-datasource.yml:/etc/grafana/provisioning/datasources/learning.yml:ro
+      - observability-grafana:/var/lib/grafana
+    ports: ["127.0.0.1:13000:3000"]
+    networks: [business-network]
+volumes:
+  observability-prometheus:
+  observability-grafana:
+networks:
+  business-network:
+    external: true
+    name: ${AGENT_BUSINESS_NETWORK:?Provide the Java service Docker network name}
