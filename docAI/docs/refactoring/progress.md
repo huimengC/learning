@@ -1,5 +1,7 @@
 # 本地重构执行记录（2026-11-30）
 
+最新补正：文件/文档默认桶统一到minio.bucket-name（MINIO_BUCKET_NAME，默认document），移除FILE_STORAGE_BUCKET和重复权限映射，AI兼容配置同步。33项聚焦检查与全模块打包通过；见 [参考与验证](unified-bucket-20261201.md)。
+
 最新文件/文档合并已按用户要求落实到document-service（8084），独立file模块/部署及文档→文件Feign调用已移除。37项聚焦Java和21项Agent工具检查通过，统一服务真实上传/导入/版本/权限、SockJS200及WebSocket101通过；未跑全面测试。详见 [合并记录与逐文件映射](file-document-merge-20261201.md)。
 
 最新代码精简复核：删除无调用工具与旧前端函数，文件/文档共用桶权限实现，合并重复BCrypt Bean，展开Python难读逻辑。按用户要求仅构建与启动冒烟；Java、Vue构建成功，五个Java服务及Python API/worker实际启动，网关登录/文件上传/文档导入验证通过。[逐文件映射与证据](simplification-20261201.md)。以下测试数量均为此前执行记录，本轮未重跑全面测试。

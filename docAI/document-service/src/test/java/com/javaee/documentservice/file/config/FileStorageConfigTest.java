@@ -44,4 +44,21 @@ class FileStorageConfigTest {
                 new UsernamePasswordAuthenticationToken(7L, null, List.of()));
         assertThat(config.getBucketName()).isEqualTo(UserBucketUtils.bucketNameForUser("7"));
     }
+
+    @Test
+    void fileStorageUsesTheUnifiedMinioBucketConfiguration() {
+        new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                .withUserConfiguration(FileStorageConfig.class)
+                .withPropertyValues("minio.bucket-name=unified-documents", "file.storage.type=minio",
+                        "file.storage.local-path=/tmp/docai", "file.storage.max-size=1024")
+                .run(context -> {
+                    FileStorageConfig storage=context.getBean(FileStorageConfig.class);
+                    assertThat(storage.getConfiguredBucketName()).isEqualTo("unified-documents");
+                    assertThat(storage.getBucketName()).isEqualTo("unified-documents");
+                    SecurityContextHolder.getContext().setAuthentication(
+                            new UsernamePasswordAuthenticationToken(7L,null,List.of()));
+                    assertThat(storage.getBucketName()).isEqualTo(
+                            new com.javaee.documentservice.service.impl.DocumentContentServiceImpl().getBucketName(7L));
+                });
+    }
 }

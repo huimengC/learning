@@ -62,6 +62,7 @@ services:
         condition: on-failure
     environment:
       SPRING_APPLICATION_NAME: ai-service
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-document}
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME}
       NACOS_PASSWORD: ${NACOS_PASSWORD}
@@ -95,7 +96,7 @@ services:
       SPRING_APPLICATION_NAME: document
       FILE_STORAGE_TYPE: ${FILE_STORAGE_TYPE:-minio}
       FILE_STORAGE_LOCAL_PATH: ${FILE_STORAGE_LOCAL_PATH:-/data/file-storage}
-      FILE_STORAGE_BUCKET: ${FILE_STORAGE_BUCKET:-doc-ai}
+      MINIO_BUCKET_NAME: ${MINIO_BUCKET_NAME:-document}
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: ${NACOS_USERNAME}
       NACOS_PASSWORD: ${NACOS_PASSWORD}

@@ -40,6 +40,6 @@ minio:
   endpoint: ${MINIO_LOCAL_ENDPOINT:http://localhost:9000}
   access-key: ${MINIO_ACCESS_KEY}
   secret-key: ${MINIO_SECRET_KEY}
-  bucket-name: document
-  bucket-permissions: "document=admin,user;doc-ai=admin,user"
+  bucket-name: ${MINIO_BUCKET_NAME:document}
+  bucket-permissions: "${MINIO_BUCKET_NAME:document}=admin,user"
   bucket-permission-default-allow: false

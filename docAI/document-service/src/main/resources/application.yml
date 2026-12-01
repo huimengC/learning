@@ -83,8 +83,8 @@ minio:
   endpoint: ${MINIO_ENDPOINT:http://infra_minio:9000}
   access-key: ${MINIO_ACCESS_KEY}
   secret-key: ${MINIO_SECRET_KEY}
-  bucket-name: document
-  bucket-permissions: "document=admin,user;doc-ai=admin,user"
+  bucket-name: ${MINIO_BUCKET_NAME:document}
+  bucket-permissions: "${MINIO_BUCKET_NAME:document}=admin,user"
   bucket-permission-default-allow: false
 
 # 文件存储配置；与文档共用本进程的数据库、MinIO客户端和认证上下文。
@@ -93,7 +93,6 @@ file:
     type: ${FILE_STORAGE_TYPE:minio}
     local-path: ${FILE_STORAGE_LOCAL_PATH:/data/file-storage}
     max-size: 1024
-    bucket-name: ${FILE_STORAGE_BUCKET:doc-ai}
 
 document:
   schema:

@@ -1,5 +1,7 @@
 # 文件与文档服务合并记录（2026-12-01）
 
+后续补正：本记录中保留的双默认桶配置已经移除，当前只使用minio.bucket-name/MINIO_BUCKET_NAME，详见 [统一桶补正](unified-bucket-20261201.md)。下文有关FILE_STORAGE_BUCKET的描述仅反映当时状态。
+
 用户明确要求将docAI的文件服务与文档服务合为一个服务。基线7a29d0c；保留document-service/服务名document/8084，文件源码与资源实际迁入该模块，独立file-service目录、Maven模块、启动类、镜像构建入口与Compose服务已移除。hm-dianping和共享Core源码不改动。
 
 ## 已读实际参考与取舍

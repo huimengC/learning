@@ -24,7 +24,7 @@ public class FileStorageConfig {
     @Value("${file.storage.max-size}")
     private long maxSize;
 
-    @Value("${file.storage.bucket-name:doc-ai}")
+    @Value("${minio.bucket-name}")
     private String bucketName;
 
     public String getStorageType() {
