@@ -38,7 +38,7 @@ public class FileStorageWorkflow {
         transactions.executeWithoutResult(
                 status -> {
                     var rows = operations.lock(id);
-                    if (rows.isEmpty() || !rows.getFirst().state().equals("PREPARED"))
+                    if (rows.isEmpty() || !rows.get(0).state().equals("PREPARED"))
                         throw new IllegalStateException("文件存储操作不再可执行");
                     try {
                         write.execute();

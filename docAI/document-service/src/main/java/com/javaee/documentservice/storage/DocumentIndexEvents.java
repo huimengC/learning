@@ -62,7 +62,7 @@ public class DocumentIndexEvents {
             var properties=new MessageProperties();properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
             properties.setDeliveryMode(MessageDeliveryMode.PERSISTENT);properties.setMessageId(id);
             var correlation=new CorrelationData(id);
-            rabbit.send("",queue,new Message(rows.getFirst().getBytes(StandardCharsets.UTF_8),properties),correlation);
+            rabbit.send("",queue,new Message(rows.get(0).getBytes(StandardCharsets.UTF_8),properties),correlation);
             try {
                 var confirm=correlation.getFuture().get(5,TimeUnit.SECONDS);
                 if(!confirm.ack()||correlation.getReturned()!=null)throw new IllegalStateException("Document event broker routing confirmation failed");

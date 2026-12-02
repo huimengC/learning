@@ -1,6 +1,6 @@
 # 部署与回滚
 
-构建和配置见 [本地运行](local-development.md)，证据与限制见 [测试报告](../testing/test-report.md)。Java 21 / Boot 4.0.10 镜像使用实际打包 jar；Python API/worker 各自进程，随本项目独立 Core wheel 部署，不依赖 docAI。
+构建和配置见 [本地运行](local-development.md)，证据与限制见 [测试报告](../testing/test-report.md)。Java 17 / Boot 4.0.10 镜像使用实际打包 jar；Python API/worker 各自进程，随本项目独立 Core 源码 部署，不依赖 docAI。
 
 先备份 MySQL，再按 `src/main/resources/db/migration/` 的增量 SQL 顺序迁移；存量库不可重新导入全量初始化。版本化缓存/Bloom、秒杀 v2 Lua/Stream、订单唯一约束和库存发布 Outbox 需要一起核对。秒杀切换前停旧消费者并处理 Pending，不能把新初始库存覆盖正在运行的活动。持久化 Redis/数据库并保留幂等记录，恢复步骤见 [秒杀恢复](../runbooks/seckill-recovery.md)。
 

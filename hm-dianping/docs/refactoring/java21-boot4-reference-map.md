@@ -1,5 +1,7 @@
 # Java 21 / Boot 4 迁移参考映射
 
+> 本页记录此前 Java 21 迁移历史。当前基线已调整为 Java 17，见 [最新迁移记录](java17-migration-20261202.md)。
+
 实际采用 Java 21、Spring Boot 4.0.10。hm-dianping 的 MyBatis-Plus 为 3.5.18。版本来自实际 Maven Central 元数据与构建结果，不直接采用方案中未验证的新版本。
 
 ## 实际源文件

@@ -22,7 +22,7 @@ Python Agent仅需 `DOCUMENT_BASE_URL=http://document:8084`。API和worker装配
 
 ## 构建与运行
 
-在docAI根目录使用Java21：
+在docAI根目录使用Java17：
 
 ```powershell
 mvn -B '-DskipTests' clean package

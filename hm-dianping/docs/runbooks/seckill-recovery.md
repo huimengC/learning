@@ -24,4 +24,4 @@
 
 PowerShell：`$env:HMDP_ORDER_INTEGRATION='true'; mvn -B '-Dtest=SeckillOrderIntegrationTest' test`。
 
-测试覆盖1000并发原子预约/不超卖、重复用户请求、数据库回滚、重复投递、消费者退出Pending恢复、提交成功未ACK、重复补偿、活动时间、只读对账和v1预扣消息迁移。默认未设置环境变量时该集成类跳过，不能把跳过当成集成已验收。日志保存 `E:/refactor-evidence/hm-seckill-integration.log`。
+测试覆盖1000个请求、最多32个并发工作线程下的原子预约/不超卖、重复用户请求、数据库回滚、重复投递、消费者退出Pending恢复、提交成功未ACK、重复补偿、活动时间、只读对账和v1预扣消息迁移。默认未设置环境变量时该集成类跳过，不能把跳过当成集成已验收。日志保存 `E:/refactor-evidence/hm-seckill-integration.log`。

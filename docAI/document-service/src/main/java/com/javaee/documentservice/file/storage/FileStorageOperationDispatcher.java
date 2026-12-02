@@ -23,7 +23,7 @@ public class FileStorageOperationDispatcher {
         return Boolean.TRUE.equals(transactions.execute(status->{
             var rows=operations.lock(id);
             if(rows.isEmpty()) return false;
-            var op=rows.getFirst();
+            var op=rows.get(0);
             if(op.kind().equals("CREATE") && op.state().equals("COMMITTED")) {
                 publisher.publish(op);operations.finish(id,"DELIVERED");return true;
             }

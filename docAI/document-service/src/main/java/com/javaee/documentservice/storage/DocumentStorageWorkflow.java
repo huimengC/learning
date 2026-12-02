@@ -56,7 +56,7 @@ public class DocumentStorageWorkflow {
                     } catch (Exception e) {
                         throw new IllegalStateException("文档内容保存失败", e);
                     }
-                    operations.committed(rows.getFirst(), previous);
+                    operations.committed(rows.get(0), previous);
                 });
     }
 
@@ -76,7 +76,7 @@ public class DocumentStorageWorkflow {
                         status -> {
                             var rows = operations.lock(id);
                             if (rows.isEmpty()) return false;
-                            var operation = rows.getFirst();
+                            var operation = rows.get(0);
                             String key =
                                     operation.state().equals("COMMITTED")
                                             ? operation.previousKey()

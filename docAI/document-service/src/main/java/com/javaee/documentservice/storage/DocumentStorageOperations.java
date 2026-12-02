@@ -75,7 +75,7 @@ public class DocumentStorageOperations {
                         documentId,
                         bucket);
         if (keys.size() != 1) throw new IllegalStateException("文档存储引用不存在");
-        String key = keys.getFirst();
+        String key = keys.get(0);
         return key == null || key.isBlank() ? "document-content/" + documentId + ".txt" : key;
     }
 

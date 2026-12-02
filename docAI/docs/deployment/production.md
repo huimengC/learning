@@ -4,7 +4,7 @@
 
 当前版本的构建和启动命令见 [本地运行](local-development.md)，真实验证范围见 [测试报告](../testing/test-report.md)。本文件记录当前代码部署要求，不宣称已经在生产环境运行。
 
-Java 21、Boot 4.0.10、Cloud 2025.1.5、Alibaba 2025.1.0.0 使用本项目构建的镜像。配置外置 RSA、公钥只读挂载到验签端，私钥仅用户服务可见；部署环境中设置服务间令牌、数据库/存储/Nacos 凭据。使用原有网络、节点约束和 TLS 入口。原 Nacos2.2/MySQL 部署的升级必须依据现场版本处理，不用本次空白测试实例覆盖现有配置。
+Java 17、Boot 4.0.10、Cloud 2025.1.5、Alibaba 2025.1.0.0 使用本项目构建的镜像。配置外置 RSA、公钥只读挂载到验签端，私钥仅用户服务可见；部署环境中设置服务间令牌、数据库/存储/Nacos 凭据。使用原有网络、节点约束和 TLS 入口。原 Nacos2.2/MySQL 部署的升级必须依据现场版本处理，不用本次空白测试实例覆盖现有配置。
 
 先备份业务库，执行 file/document 的增量迁移，再发布应用；不能对存量库执行全量初始化。启用文档事件前执行 `V20261130_03__document_index_events.sql`，生产者 `DOC_AI_AGENT_TOKEN_VAULT_KEY` 与 Python `TOKEN_VAULT_KEY` 一致，生产者 queue 与 Python `QUEUE_NAME` 一致。先配置实际 RabbitMQ、Qdrant、embedding/rerank，再启用两端知识库能力与文档事件开关。Redis8 checkpoint/AOF、RabbitMQ quorum、Qdrant 均使用独立持久卷和项目隔离。
 

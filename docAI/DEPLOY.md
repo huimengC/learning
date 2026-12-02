@@ -1,6 +1,6 @@
 > 文件与文档已合并为document-service（8084），不再独立部署file-service。[统一服务说明](docs/deployment/unified-document-service.md)。
 
-> 当前重构版入口：[部署与运行](docs/deployment/local-development.md)、[生产升级与回滚](docs/deployment/production.md)、[测试结果](docs/testing/test-report.md)、[参考映射](docs/refactoring/document-events-reference-map.md)。Java21 / Boot4，Agent已迁移Python；以下旧说明仅供历史背景，命令与版本以当前入口为准。
+> 当前重构版入口：[部署与运行](docs/deployment/local-development.md)、[生产升级与回滚](docs/deployment/production.md)、[测试结果](docs/testing/test-report.md)、[参考映射](docs/refactoring/document-events-reference-map.md)。Java17 / Boot4，Agent已迁移Python；以下旧说明仅供历史背景，命令与版本以当前入口为准。
 
 # DocAI 项目部署指南
 

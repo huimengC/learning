@@ -50,15 +50,39 @@ class SeckillOrderIntegrationTest {
  void stock(int database,int cache){jdbc.update("INSERT INTO tb_seckill_voucher VALUES(1,?)",database);redis.opsForValue().set("seckill:stock:1",String.valueOf(cache));}
  String reserve(long user,long order){return redis.execute(SeckillOrderWorker.script("reserve-v2.lua",String.class),Arrays.asList("seckill:stock:1",SeckillOrderWorker.buyers(1),SeckillOrderWorker.reservation(order),SeckillOrderWorker.STREAM,"seckill:order:1"),""+user,""+order,"1","0","4102444800000");}
  int orders(){return jdbc.queryForObject("SELECT COUNT(*) FROM tb_voucher_order",Integer.class);}
- @Test void thousandConcurrentRequestsDoNotOversell() throws Exception {
-  stock(100,100);ExecutorService pool=Executors.newVirtualThreadPerTaskExecutor();List<Future<String>> futures=new ArrayList<>();
-  CountDownLatch ready=new CountDownLatch(1000);CountDownLatch start=new CountDownLatch(1);
-  try {for(int i=1;i<=1000;i++){final int id=i;futures.add(pool.submit(()->{ready.countDown();start.await();return reserve(id,id);}));}
-   assertTrue(ready.await(5,TimeUnit.SECONDS),"All 1000 requests must reach the start barrier");start.countDown();
-   int accepted=0;for(Future<String> f:futures)if(f.get(30,TimeUnit.SECONDS).startsWith("ok:"))accepted++;
-   assertEquals(100,accepted);for(int i=0;i<20 && orders()<100;i++)worker.poll();
-   assertEquals(100,orders());assertEquals(0,jdbc.queryForObject("SELECT stock FROM tb_seckill_voucher WHERE voucher_id=1",Integer.class));assertEquals("0",redis.opsForValue().get("seckill:stock:1"));
-  } finally {pool.shutdownNow();}
+ @Test
+ void thousandRequestsWithBoundedConcurrencyDoNotOversell() throws Exception {
+  stock(100, 100);
+  int requestCount = 1000;
+  int concurrency = 32;
+  ExecutorService pool = Executors.newFixedThreadPool(concurrency);
+  List<Future<String>> futures = new ArrayList<>();
+  // Java 17 使用平台线程；只等待实际工作线程就绪，排队请求不能加入起跑屏障。
+  CountDownLatch ready = new CountDownLatch(concurrency);
+  CountDownLatch start = new CountDownLatch(1);
+  try {
+   for (int i = 1; i <= requestCount; i++) {
+    final int id = i;
+    futures.add(pool.submit(() -> {
+     ready.countDown();
+     start.await();
+     return reserve(id, id);
+    }));
+   }
+   assertTrue(ready.await(5, TimeUnit.SECONDS), "All worker threads must reach the start barrier");
+   start.countDown();
+   int accepted = 0;
+   for (Future<String> future : futures) {
+    if (future.get(30, TimeUnit.SECONDS).startsWith("ok:")) accepted++;
+   }
+   assertEquals(100, accepted);
+   for (int i = 0; i < 20 && orders() < 100; i++) worker.poll();
+   assertEquals(100, orders());
+   assertEquals(0, jdbc.queryForObject("SELECT stock FROM tb_seckill_voucher WHERE voucher_id=1", Integer.class));
+   assertEquals("0", redis.opsForValue().get("seckill:stock:1"));
+  } finally {
+   pool.shutdownNow();
+  }
  }
  @Test void repeatedRequestsReturnSameReservationAndOneOrder(){stock(3,3);String first=reserve(7,1);for(int i=2;i<102;i++)assertEquals(first,reserve(7,i));worker.poll();assertEquals(1,orders());assertEquals("2",redis.opsForValue().get("seckill:stock:1"));}
  @Test void duplicateDeliveryAfterCommitDoesNotDeductAgain(){stock(2,2);reserve(7,1);worker.poll();worker.process("0-0",1,7,1);assertEquals(1,orders());assertEquals(1,jdbc.queryForObject("SELECT stock FROM tb_seckill_voucher",Integer.class));}

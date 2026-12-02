@@ -1,4 +1,4 @@
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:17-jre
 
 # 维护者信息
 LABEL org.opencontainers.image.authors="qxk"
