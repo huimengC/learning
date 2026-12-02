@@ -1,12 +1,12 @@
 # 本地部署与运行
 
-运行环境：Java 21、Maven 3.9+、Python 3.13（Core 最低 3.12）、Node 24（docAI）。保留用户原方案的 Java 业务核心 + 独立 Python Agent 边界，不把 Python 放入 Java 进程。不需要复制另一个业务项目；agent-service 已携带固定 Core wheel、两份依赖约束和原测试副本，摘要见 core-bundle.json。
+运行环境：Java 21、Maven 3.9+、Python 3.13（Core 最低 3.12）、Node 24（docAI）。保留用户原方案的 Java 业务核心 + 独立 Python Agent 边界，不把 Python 放入 Java 进程。不需要复制另一个业务项目；agent-service 已携带固定 Core 源码、统一依赖约束和核心测试，摘要见 core-bundle.json。
 
 ## 构建
 
 在本项目根目录：`mvn -B -DskipTests package`。docAI 前端在 vue-test-app 执行 `npm ci`、`npm run build`。Java Dockerfile 均为 Java21 JRE；docAI 可用 `docker compose -f docker-compose-services.yml -f docker-compose-jwt.yml build`，hm 用 `docker build -t learning/hmdp-java:local .`。
 
-Python 从 agent-service 目录安装：`python -m pip install -c requirements-tested.txt -c requirements-telemetry.txt wheels/learning_agent_core-1.1.0-py3-none-any.whl .`。先把 `.env.example` 复制为本机 `.env` 并自行填写配置；本轮按用户要求没有创建带可用模型凭据的 .env。API：`python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8090`；worker：`python -m app.main`。二者必须使用同一项目的配置和持久存储。
+Python 从 agent-service 目录安装：`python -m pip install -c requirements-tested.txt ./core .`。先把 `.env.example` 复制为本机 `.env` 并自行填写配置；本轮按用户要求没有创建带可用模型凭据的 .env。API：`python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8090`；worker：`python -m app.main`。二者必须使用同一项目的配置和持久存储。
 
 ## 身份与中间件
 

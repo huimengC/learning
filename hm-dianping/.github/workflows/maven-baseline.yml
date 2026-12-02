@@ -84,10 +84,10 @@ jobs:
       - name: Install the independently shipped Core and adapter
         run: |
           uv venv
-          uv pip install -r requirements-tested.txt -r requirements-telemetry.txt
-          uv pip install --no-deps wheels/learning_agent_core-1.1.0-py3-none-any.whl .
+          uv pip install -r requirements-tested.txt
+          uv pip install --no-deps ./core .
           uv pip install 'pytest>=8,<10' 'fakeredis[lua]>=2.28,<3'
-      - name: Verify wheel digest and offline workflows with real RedisSaver
+      - name: Verify source bundle and offline workflows with real RedisSaver
         run: |
-          .venv/bin/python -c "import json,hashlib,pathlib; m=json.loads(pathlib.Path('core-bundle.json').read_text()); assert hashlib.sha256((pathlib.Path('wheels')/m['wheel']).read_bytes()).hexdigest()==m['sha256']"
-          .venv/bin/python -m pytest tests -q
+          .venv/bin/python -c "import json,hashlib,pathlib; m=json.loads(pathlib.Path('core-bundle.json').read_text()); assert all(hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()==h for p,h in m['files'].items())"
+          .venv/bin/python -m pytest tests core/tests -q

@@ -306,7 +306,10 @@ import { sanitizeHtml } from '../../utils/sanitizeHtml.js'
 import request from '../../utils/request'
 import CollaboratePanel from '../../collaboration/CollaboratePanel.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-const route = useRoute(); const router = useRouter(); const docId = route.params.id
+const route = useRoute()
+const router = useRouter()
+// chat-mode 是全局会话入口，其他路由 ID 对应当前授权文档。
+const docId = route.params.id
 
 
 // ===== 状态定义 =====
@@ -315,7 +318,11 @@ const chatTitle = ref('新对话'); const isInputFocused = ref(false); const isS
 const docName = ref(sessionStorage.getItem('currentDocName') || '未命名文档'); const currentUserName = ref('User')
 const currentUserId = ref(localStorage.getItem('userId') || '')
 const docContent = ref(''); const docLoading = ref(false); const aiSummary = ref('')
-const userMsg = ref(''); const isAiThinking = ref(false); const chatHistory = ref([]); const currentConvId = ref('')
+const userMsg = ref('')
+const isAiThinking = ref(false)
+// 会话仅保留展示消息；执行状态、审批与结果以服务端 runId 为准。
+const chatHistory = ref([])
+const currentConvId = ref('')
 const showAiBall = ref(false); const ballStyle = reactive({ top: '0px', left: '0px' }); const selectedText = ref('')
 const showHistory = ref(false); const versionList = ref([])
 const keywords = ref([]); const keywordsLoading = ref(false); const isRagMode = ref(false)
@@ -333,7 +340,6 @@ const modelOptions = ref([])
 const fetchModels = async () => {
   try {
     const res = await aiApi.getModels()
-    console.log('所有模型:', JSON.stringify(res.data, null, 2))
     modelOptions.value = res.data
 
     currentModel.value = res.data.find(model => model.available)?.code || ''
@@ -460,6 +466,7 @@ const handleModelChange = () => {
 }
 
 // ===== 2. 交互逻辑 =====
+// 收集当前上下文提交任务；确认/补输入由统一交互函数续接同一任务。
 const handleSend = async () => {
   if (!userMsg.value.trim() || isAiThinking.value) return
 
@@ -574,7 +581,6 @@ const inferFrontendWriteMode = (message, selection = '') => {
   const text = message || ''
   if (selection) return 'replace-selection'
   if (/覆盖|替换全文|重写全文|改写全文|更新全文|修改全文/.test(text)) return 'overwrite'
-  if (/插入|追加|添加|续写|写入|写进|写到|输出到文档|生成到文档|生成在文档|放到文档|保存到文档|直接生成在文档/.test(text)) return 'append'
   return 'append'
 }
 
@@ -792,7 +798,7 @@ const parseToolResults = (toolResults) => {
         type: 'doc',
         fileName: d.fileName || d.objectName,
         objectName: d.objectName || d.fileName,
-        bucketName: 'doc-ai',
+        bucketName: d.bucketName,
         url: d.url || d.downloadUrl || null
       }
     }
@@ -859,12 +865,7 @@ const handleDownload = async () => {
       </html>`
 
     const blob = new Blob([wordHtml], { type: 'application/msword' })
-    const url = window.URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `[最新]_${docName.value}.doc`)
-    document.body.appendChild(link); link.click(); document.body.removeChild(link)
-    window.URL.revokeObjectURL(url)
+    downloadBlob(blob, `[最新]_${docName.value}.doc`)
 
     ElMessage.success('导出成功')
     saveStatusText.value = '已同步'
@@ -880,6 +881,7 @@ const handleTextSelection = () => {
   } else { showAiBall.value = false }
 }
 
+// 统一创建和释放浏览器对象 URL，导出和 Agent 文件下载共用此生命周期。
 const downloadBlob = (blob, fileName) => {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -945,7 +947,7 @@ const handleDownloadAgentFile = (actionResult) => {
   if (actionResult.type === 'doc') {
     const objectName = actionResult.objectName || actionResult.fileName
     if (objectName) {
-      downloadSkillFile({ bucket: 'doc-ai', objectName }, objectName)
+      downloadSkillFile({ bucket: actionResult.bucketName, objectName }, objectName)
           .catch(() => ElMessage.error('下载失败'))
     } else {
       ElMessage.warning('无法获取文件名')

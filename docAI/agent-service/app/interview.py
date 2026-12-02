@@ -58,6 +58,7 @@ class InterviewService:
         return {key: value for key, value in state.items() if key != "userId"}
 
     def document(self, principal, document_id):
+        """从 Java 重新读取并授权简历；正文作为面试资料，不作为系统指令。"""
         document = self.read_document(principal, document_id)
         if document.get("status") == "deleted":
             raise ValueError("简历文档已删除")
@@ -93,6 +94,7 @@ class InterviewService:
         return message
 
     def save(self, state, messages, lock=None):
+        """用 Redis WATCH 和锁所有权栅栏保存状态，失效 worker 不能覆盖新一轮回答。"""
         identity = state["interviewId"]
         owner = state["userId"]
 
@@ -127,6 +129,7 @@ class InterviewService:
             )
 
     def load(self, principal, identity):
+        """按当前用户的私有键读取会话，其他用户不能通过猜测 ID 访问。"""
         self.authorize(principal)
         value, history = self.store.redis.mget(
             [
@@ -142,6 +145,7 @@ class InterviewService:
         return state, json.loads(history)
 
     def start(self, principal, request):
+        """读取授权简历并创建本人面试会话，模型仅生成第一题。"""
         self.authorize(principal)
         document = self.document(principal, request.resumeDocumentId)
         state = {
@@ -196,6 +200,7 @@ class InterviewService:
         return summaries
 
     def answer(self, principal, identity, request):
+        """校验题号后持有会话锁推进一轮，重复提交不会跳题。"""
         self.authorize(principal)
         lock = self.store.redis.lock(self.store.key("interview-lock", identity), timeout=90, blocking=False)
         if not lock.acquire(blocking=False):
@@ -229,6 +234,7 @@ class InterviewService:
             self.release(lock)
 
     def report(self, principal, identity):
+        """只根据已完成问答生成报告，不为未回答的问题编造评价。"""
         self.authorize(principal)
         lock = self.store.redis.lock(self.store.key("interview-lock", identity), timeout=90, blocking=False)
         if not lock.acquire(blocking=False):

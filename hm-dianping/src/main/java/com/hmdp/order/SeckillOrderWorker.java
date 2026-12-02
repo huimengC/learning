@@ -27,6 +27,7 @@ public class SeckillOrderWorker {
     private final SeckillOrderPersistence persistence;
     private final ScheduledExecutorService executor;
     private final int concurrency;
+    // 每个进程唯一的消费者身份，用于接管崩溃进程遗留的 pending 消息。
     private final String consumer = UUID.randomUUID().toString();
 
     @Value("${hmdp.seckill.migrate-legacy:false}")
@@ -101,6 +102,7 @@ public class SeckillOrderWorker {
                     TimeUnit.MILLISECONDS);
     }
 
+    /** Lua 先接管闲置 pending 再读取新消息；落单确认与补偿由后续处理决定。 */
     public void poll() {
         String json =
                 redis.execute(

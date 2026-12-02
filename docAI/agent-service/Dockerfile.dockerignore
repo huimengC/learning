@@ -6,3 +6,7 @@ agent-service/**/*.pem
 agent-service/**/__pycache__/
 agent-service/**/.pytest_cache/
 agent-service/**/*.egg-info/
+
+agent-service/**/build/
+agent-service/**/dist/
+agent-service/**/.venv/

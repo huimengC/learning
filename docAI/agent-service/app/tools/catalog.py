@@ -22,7 +22,7 @@ def schema(properties, required=()):
     }
 
 
-def create_catalog(settings, clients, model, extensions=None):
+def create_catalog(settings, clients, model, extensions=None, *, lazy_knowledge=False):
     registry = ToolRegistry()
     secret = settings.java_service_token.get_secret_value()
     string = {"type": "string", "minLength": 1}
@@ -490,43 +490,53 @@ def create_catalog(settings, clients, model, extensions=None):
     if settings.enable_knowledge:
         if not settings.rerank_api_key.get_secret_value():
             raise ValueError("RERANK_API_KEY is required for knowledge reranking")
-        embeddings = Embeddings(
-            model.client,
-            settings.model_api_key.get_secret_value(),
-            settings.embedding_model,
-            settings.embedding_dimension,
-            settings.sparse_model,
-        )
-        reranker = Reranker(
-            httpx.Client(base_url=settings.rerank_base_url),
-            settings.rerank_api_key.get_secret_value(),
-            settings.rerank_model,
-        )
 
-        def mutation_lock(user, kb, doc):
-            identity = hashlib.sha256(json.dumps([user, kb, doc]).encode()).hexdigest()
-            return clients["redis"].lock(
-                settings.service_name + ":knowledge-lock:v1:" + identity,
-                timeout=600,
-                blocking_timeout=10,
+        def get_knowledge():
+            """MCP 子进程只在知识工具被调用时加载模型和连接 Qdrant。"""
+            nonlocal knowledge
+            if knowledge is not None:
+                return knowledge
+            embeddings = Embeddings(
+                model.client,
+                settings.model_api_key.get_secret_value(),
+                settings.embedding_model,
+                settings.embedding_dimension,
+                settings.sparse_model,
+            )
+            reranker = Reranker(
+                httpx.Client(base_url=settings.rerank_base_url),
+                settings.rerank_api_key.get_secret_value(),
+                settings.rerank_model,
             )
 
-        knowledge = KnowledgeService(
-            QdrantClient(
-                url=settings.qdrant_url,
-                api_key=settings.qdrant_api_key.get_secret_value() or None,
-            ),
-            embeddings,
-            read_document,
-            reranker,
-            settings.embedding_dimension,
-            read_metadata=read_metadata,
-            mutation_lock=mutation_lock,
-        )
+            def mutation_lock(user, kb, doc):
+                identity = hashlib.sha256(json.dumps([user, kb, doc]).encode()).hexdigest()
+                return clients["redis"].lock(
+                    settings.service_name + ":knowledge-lock:v1:" + identity,
+                    timeout=600,
+                    blocking_timeout=10,
+                )
+
+            knowledge = KnowledgeService(
+                QdrantClient(
+                    url=settings.qdrant_url,
+                    api_key=settings.qdrant_api_key.get_secret_value() or None,
+                ),
+                embeddings,
+                read_document,
+                reranker,
+                settings.embedding_dimension,
+                read_metadata=read_metadata,
+                mutation_lock=mutation_lock,
+            )
+            return knowledge
+
+        if not lazy_knowledge:
+            get_knowledge()
 
         def search(ctx, args):
             return {
-                "matches": knowledge.query(
+                "matches": get_knowledge().query(
                     ctx.principal,
                     args["query"],
                     ctx.knowledge_base_id,
@@ -535,7 +545,7 @@ def create_catalog(settings, clients, model, extensions=None):
             }
 
         def query(ctx, args):
-            matches = knowledge.query(ctx.principal, args["query"], ctx.knowledge_base_id, args.get("topK", 5))
+            matches = get_knowledge().query(ctx.principal, args["query"], ctx.knowledge_base_id, args.get("topK", 5))
             sources = [{**item, "position": position} for position, item in enumerate(matches, start=1)]
             return {
                 "matches": matches,

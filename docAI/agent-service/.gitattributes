@@ -1,0 +1,4 @@
+# Reference: git/git .gitattributes text eol=lf rules.
+core/** text eol=lf
+requirements-tested.txt text eol=lf
+core-bundle.json text eol=lf

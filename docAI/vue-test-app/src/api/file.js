@@ -37,21 +37,7 @@ export const fileApi = {
         const formData = new FormData()
         formData.append('file', rawFile)
 
-        return request.post('/files/upload', formData, {
-            // 更加健壮的进度条监听
-            onUploadProgress: (progressEvent) => {
-                // 如果后端没返回总大小，我们设为 0
-                const total = progressEvent.total || 0;
-                const loaded = progressEvent.loaded || 0;
-
-                if (total > 0) {
-                    const percent = Math.round((loaded * 100) / total);
-                    console.log(`文件上传进度: ${percent}%`);
-                } else {
-                    console.log('正在上传，但无法计算具体百分比...');
-                }
-            }
-        })
+        return request.post('/files/upload', formData)
     },
 
     /**

@@ -17,6 +17,7 @@ public class DocumentSnapshotService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentSnapshotService.class);
 
+    // 达到此操作数才写快照，避免每次键入都触发对象存储写入。
     private static final int SNAPSHOT_INTERVAL_OPS = 50;
 
     @Autowired
@@ -36,6 +37,7 @@ public class DocumentSnapshotService {
         }
     }
 
+    /** 复用统一正文存储工作流；失败向调用者传播，不能把存储故障当成成功快照。 */
     public void createSnapshot(String documentId, String content) {
         documentContentService.updateContent(documentId, bucketNameFor(documentId), content);
         log.info("文档快照已创建: documentId={}, contentLength={}", documentId, content.length());
