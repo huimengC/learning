@@ -11,6 +11,7 @@ import com.hmdp.entity.Blog;
 import com.hmdp.entity.Follow;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogMapper;
+import com.hmdp.message.MessagePushService;
 import com.hmdp.service.IBlogService;
 import com.hmdp.service.IFollowService;
 import com.hmdp.service.IUserService;
@@ -49,6 +50,9 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
     @Resource
     private IFollowService followService;
+
+    @Resource
+    private MessagePushService messagePushService;
 
     @Override
     public Result queryHotBlog(Integer current) {
@@ -161,6 +165,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
             // 4.2.推送
             String key = FEED_KEY + userId;
             stringRedisTemplate.opsForZSet().add(key, blog.getId().toString(), System.currentTimeMillis());
+            // Keep the existing Feed inbox, then notify this follower's online connections.
+            messagePushService.blogPublished(userId, blog.getId(), user.getId(), blog.getTitle());
         }
         // 5.返回id
         return Result.ok(blog.getId());
